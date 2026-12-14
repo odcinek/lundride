@@ -1,0 +1,139 @@
+/* The opening, roads and parcels share a ground plane. Keep the surrounding
+   geography legible through the brushwork, including the quiet stretches. */
+let illustratedValley,openingMask;
+const spinneys=new Map();
+const paintedWidths={secondary:4.85,tertiary:4.7,unclassified:4.1,residential:3.55,
+  track:2.52,service:2.33,path:1.65,footway:1.6,cycleway:2.24,trunk:6.1,trunk_link:4.9};
+function paintedRoad(sc,pts,kind,bridge=false){
+  const w=paintedWidths[kind]||2.4;
+  if(!bridge&&!kind.startsWith('trunk')){
+    for(let i=0;i<pts.length-1;i+=25)track(sc,pts.slice(i,i+26),w,w>=3.2);
+    return;
+  }
+  // The divided highway is a muted ribbon. Preserve which road crosses on top.
+  const line=pen(pts),main=kind.startsWith('trunk');
+  (bridge?sc.bridges:sc.land).push({bounds:pathBounds(pts,w+5),draw(c){
+    if(bridge)ink(c,line,'#1e201996',w+3);
+    ink(c,line,main?'#5c5441':'#61432c',w+1);
+    ink(c,line,main?'#a69677':'#c9a478',w);
+    if(bridge){
+      ink(c,line,'#f6dfae99',w-.35);
+      ink(c,line,main?'#ac9a7b':'#bc986b',w-.95);
+    }
+    c.save();c.setLineDash(main?[4,4]:[.15,.55]);
+    ink(c,line,main?'#faeac89c':'#72422b55',main?.2:w-.9);c.restore();
+  }});
+}
+function illustration(){
+  if(illustratedValley)return illustratedValley;
+  const data=hybridData,sc={land:[],lanes:[],items:paintedBuildings(data.buildings),detail:[],bridges:[]};
+  const pigment={wood:'#263820',scrub:'#415127',wetland:'#6d763b',water:'#517892',quarry:'#988267'};
+  for(const [kind,rings] of data.zones){
+    if(!pigment[kind])continue;
+    const {shape,bounds}=localShape(rings);
+    sc.land.push({bounds,draw(c){
+      c.fillStyle=pigment[kind];c.fill(shape,'evenodd');
+      if(kind==='water')ink(c,shape,'#3744318a',1.1);
+    }});
+  }
+  data.fields.forEach(([kind,angle,rings],n)=>brushedField(sc,kind,angle,rings,n));
+  data.yards.forEach((rings,n)=>brushedYard(sc,rings,n));
+  for(const [width,xy] of data.streams){
+    const w=width>3?width*1.38:width*1.68,pts=realPoints(xy),line=pen(pts);
+    sc.land.push({bounds:pathBounds(pts,w+6),draw(c){
+      ink(c,line,'#35411c55',w+5);ink(c,line,'#5d6739',w+2.5);ink(c,line,'#2b4436',w+.94);
+      ink(c,line,'#3b596e',w);ink(c,line,'#517491',w*.78);ink(c,line,'#6384a04d',w*.51);
+      c.save();c.setLineDash([.8,1.6,1.5,4.6,2.2,9.7]);ink(c,line,'#b7cfdb7a',.12);c.restore();
+    }});
+  }
+  for(const [kind,xy,bridge] of data.roads)paintedRoad(sc,realPoints(xy),kind,bridge);
+  // The survey includes a few hedges and tree rows. Broken bands of
+  // pigment suggest their understory without putting in extra trees.
+  for(const xy of data.rows){
+    const p=realPoints(xy),line=pen(p);
+    sc.land.push({bounds:pathBounds(p,3),draw(c){
+      c.save();c.setLineDash([4.3,.42,2,.18,3.2,1.1]);
+      ink(c,line,'#29392293',2.7);ink(c,line,'#728040bf',1.25);c.restore();
+    }});
+  }
+  const network=localRoads();
+  // Only the opening needs a tree exclusion mask. The rest of the height
+  // map already has building footprints, water and road clearances removed.
+  const mask=surface(208,208).getContext('2d');
+  mask.setTransform(.25,0,0,.25,104,104);
+  for(const rings of data.reserve)mask.fill(localShape(rings).shape,'evenodd');
+  for(let j=0;j<network.length;j+=2){
+    const {p,kind}=network[j];
+    if(j>=10)paintedRoad(sc,p,kind);
+    if(p.some(q=>abs(q.x)<480&&abs(q.y)<480))ink(mask,pen(p),'#000',paintedWidths[kind]+4);
+  }
+  // Worn gravel fans mark the mouths of actual drives. Keep the painted
+  // farm's four junctions and the paved village streets undisturbed.
+  for(const e of network){
+    if(e.kind!=='service'||e.total<10||e.from.out.length<3)continue;
+    const approach=e.from.out.find(o=>['secondary','tertiary','unclassified'].includes(o.kind));
+    if(!approach)continue;
+    const p=e.p[0],a=approach.angle(0),b=e.angle(0);
+    if(Math.abs(sin(a-b))<.61)continue;
+    const sign=sin(b-a)>0?1:-1,fan=new Path2D();
+    const start=along(p,a,-6,0),tip=e.at(8),end=along(p,a,6,0);
+    fan.moveTo(start.x,start.y);
+    for(const side of [-1,1]){
+      const q=along(p,a,side*4,sign*2.2),v=along(tip,b,0,-sign*side*1.05);
+      if(side<0)fan.quadraticCurveTo(q.x,q.y,v.x,v.y);
+      else{fan.lineTo(v.x,v.y);fan.quadraticCurveTo(q.x,q.y,end.x,end.y)}
+    }
+    fan.closePath();
+    sc.land.push({bounds:pathBounds([start,tip,end],4),draw(c){paint(c,fan,'#bf9869')}});
+  }
+  openingMask=mask.getImageData(0,0,208,208).data;
+  for(const item of lundFarm().items)sc.items.push(item);
+  return illustratedValley=indexLandscape(sc);
+}
+
+// The green channel follows the bent roads and the Hybrid field boundaries.
+// Keep the hand-painted farm and its approaches clear at the final crop.
+function paintedCanopy(u,v){
+  if(!hybridTrees||u< -750||u>=750||v< -750||v>=750)return 0;
+  if(abs(u+.5)<104&&abs(v+.5)<104&&openingMask[((v+104)*208+u+104)*4+3])return 0;
+  return hybridTrees[(v+750)*1500+u+750];
+}
+
+// Interpolate a seeded mix of species in world metres. Use several stand
+// sizes and bearings so the broadleaf groups do not repeat across a valley.
+// Leave the positions and number of canopy samples unchanged.
+function standNoise(x,y,seed){
+  const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;
+  const fx=u*u*(3-2*u),fy=v*v*(3-2*v);
+  return 2*mix(mix(chance(i,j,seed),chance(i+1,j,seed),fx),
+    mix(chance(i,j+1,seed),chance(i+1,j+1,seed),fx),fy)-1;
+}
+function forestStand(x,y){
+  const u=.8*x+.6*y,v=.8*y-.6*x;
+  return 1.76*standNoise(u/107,v/83,944)+1.36*standNoise(x/51,y/53,945)
+    +standNoise(u/19,v/24,946)+.67*standNoise(x/9,y/8,947);
+}
+
+function illustratedItems(i,j){
+  const id=i*128+j;
+  if(spinneys.has(id))return spinneys.get(id);
+  const items=illustration()(i,j).items.slice(),r=rng(hash(i,j,4543));
+  for(let v=j*21;v<(j+1)*21;v++)for(let u=i*21;u<(i+1)*21;u++){
+    const bits=paintedCanopy(u,v);
+    if(!bits)continue;
+    const wood=bits>=16,height=bits&15;
+    // Group the marks into dark washes of fir and lighter rounded crowns.
+    // Sparse roadside samples stay sparse, even within a mapped wood.
+    if(r()<(wood?.14:height<4?.42:.28))continue;
+    const x=4*u+2+(r()-.5)*2.1,y=4*v+2+(r()-.5)*2.1;
+    const stand=forestStand(x,y)+r()*.48;
+    const margin=clamp((156-Math.hypot((x-20)*.8,y+160)+16*sin(x*.07))/82,0,1);
+    const broad=wood?stand>1.48:margin>0?stand>mix(-1.8,1.25,margin):height<6||r()<.85;
+    const k=broad?(wood?7:0)+Math.floor(r()*(wood?7:14)):19+Math.floor(r()*4);
+    const s=clamp(2.6+height*(broad?.85:1.07)+r()*1.9,4,wood?13:10.7);
+    items.push({x,y,z:y+1,k,s});
+  }
+  if(spinneys.size>=80)spinneys.delete(spinneys.keys().next().value);
+  spinneys.set(id,items);
+  return items;
+}

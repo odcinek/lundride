@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#203729">
+<meta name="description" content="Ride from the painting into the lanes and fields of Ullensaker, Norway.">
+<title>Country Ride</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="lund-original.jpg" as="image" fetchpriority="high">
+<link rel="preload" href="grove.webp" as="image"><link rel="preload" href="paper.webp" as="image">
+</head><body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 9h18M3 15h18"/></symbol>
+<symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5" cy="16" r="3.8"/><circle cx="19" cy="16" r="3.8"/><path d="m5 16 4-8 4 8H5m8 0 4-9m-8 1h8m2 8L16 4h-3M7 5h4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 1.7v2.2m0 16.2v2.2M1.7 12h2.2m16.2 0h2.2M4.7 4.7l1.55 1.55m11.5 11.5 1.55 1.55M4.7 19.3l1.55-1.55m11.5-11.5 1.55-1.55"/></symbol>
+<symbol id="i-twilight" viewBox="0 0 24 24"><path d="M2 16.5h20M6.5 20h11M6.1 16.5a6 6 0 1 1 11.8 0M12 2v3M2.2 7l2.3 2m15 0 2.3-2"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.9 14.4A9.2 9.2 0 0 1 9.6 3.1a9.2 9.2 0 1 0 11.3 11.3Z"/><path d="M17 3v5m-2.5-2.5h5"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9.5 12 15 18 9.5"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3.6 6h17M3.6 12h17m-17 6h17"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M18.3 20v-7q0-5-5-5H4m5-5L4 8l5 5"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M5.7 20v-7q0-5 5-5H20m-5-5 5 5-5 5"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 20V9.5a6.5 6.5 0 0 0-13 0v7m-4-4 4 4 4-4"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.6 3.8Q6.6 2 8.3 3.1l12 7.7q1.5 1.2 0 2.4l-12 7.7q-1.7 1-1.7-.7z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4.6" d="M7.5 5.6v12.8m9-12.8v12.8"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-compare" viewBox="0 0 24 24"><path d="M9 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m6 0h5a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-5M12 2v20M2 15l5-5 5 5 4-4 6 6"/></symbol>
+<symbol id="i-pair" viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="16" rx="1.5"/><rect x="14" y="4" width="8" height="16" rx="1.5"/></symbol>
+<symbol id="i-stack" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="m2.5 5 6-2.3 7 2.6 6-2.3v16l-6 2.3-7-2.6-6 2.3zM8.5 2.7v16m7-13.4v16"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+<main id="stage" class="at-rest" aria-label="Country bicycle ride">
+<canvas id="land" aria-label="A winding country road. Use left or right to choose a turn. Space to pause. Tap the landscape to hide the controls."></canvas>
+<canvas id="tint" aria-hidden="true"></canvas>
+<div id="interface" inert>
+<header>
+<button id="mapControl" title="Route map (G)" aria-keyshortcuts="G" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-map"/></svg><span id="locality"></span></button>
+<nav aria-label="Ride tools">
+<div class="lightSwitch" role="group" aria-label="Lighting">
+<button id="nextLight" aria-label="Next lighting preset" title="Next lighting preset (L)" aria-keyshortcuts="L Shift+L"><svg aria-hidden="true"><use href="#i-sun"/></svg><span id="lightName">Day</span></button>
+<button id="sky" aria-controls="timePanel" aria-expanded="false" title="Time of day (T)" aria-label="Time of day" aria-keyshortcuts="T"><span id="rideClock">15:55</span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
+</div>
+<button id="menu" title="Ride options and controls (?)" aria-label="Ride options and controls"><svg><use href="#i-menu"/></svg></button>
+</nav>
+<section id="timePanel" class="clockPanel" hidden aria-label="Time of day">
+<div class="clockRow"><label for="hour">Time of day</label><output id="timeLabel" for="hour" aria-live="off">16:30</output></div>
+<input id="hour" class="skyRange" type="range" min="0" max="1439" step="1" value="990">
+<div id="moments" class="moments" role="group" aria-label="Lighting presets"></div>
+<div class="clockRow cycle"><span>12 min per day</span><button id="holdTime" role="switch" aria-checked="false">Hold time<span></span></button></div>
+</section>
+</header>
+<div id="bottom">
+<div class="meter"><button id="pace" title="Change cruising speed" aria-label="Change cruising speed"><strong id="speed">0</strong><small>km/h</small></button><div><strong id="distance">0.00</strong><small>km</small></div></div>
+<div id="ridebox">
+<div id="way" aria-live="polite"></div>
+<div class="ride" role="group" aria-label="Ride controls">
+<button id="left" title="Take the next left (A)" aria-label="Take the next left"><svg><use href="#i-left"/></svg></button>
+<button id="back" title="Turn around (U)" aria-label="Turn around"><svg><use href="#i-back"/></svg></button>
+<button id="go" title="Pause or ride (Space)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+<button id="right" title="Take the next right (D)" aria-label="Take the next right"><svg><use href="#i-right"/></svg></button>
+</div></div>
+<div id="lens">
+<span id="ruler" hidden></span>
+<button id="startOver" title="Start over (Home)" aria-label="Start over" aria-keyshortcuts="Home"><svg aria-hidden="true"><use href="#i-home"/></svg></button>
+<button hidden id="fly" aria-keyshortcuts="Z" title="Zoom out to Norway (Z)" aria-label="Zoom out to Norway"><svg aria-hidden="true"><use href="#i-globe"/></svg></button>
+<div id="zoom" role="group" aria-label="Zoom"><button id="minus" title="Zoom out (-)" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button><button id="plus" title="Zoom in (+)" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button></div></div>
+</div>
+</div>
+<div id="airCredit" hidden><a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a><span> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)</span> · <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/" target="_blank" rel="noopener">NASA GIBS</a></div>
+<div id="toast" role="status"></div>
+<section id="opening" aria-label="Start a ride">
+  <div class="openingHeader">
+    <button id="maps" aria-keyshortcuts="G" title="About the ride (G)" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-map"/></svg><span>About</span></button>
+    <button id="settings" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
+    <button id="openingCompare" aria-label="Compare with the game" title="Compare with the game (C)" aria-keyshortcuts="C" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-compare"/></svg><span>Compare</span></button>
+  </div>
+  <div id="paintingFrame">
+    <img id="original" width="1080" height="898" alt="The original painting of two farms, an orchard and ponds along a winding lane" src="lund-original.jpg" fetchpriority="high" draggable="false">
+  </div>
+  <div class="openingFooter">
+    <button id="startRide" aria-keyshortcuts="Space" title="Play (Space)"><svg aria-hidden="true"><use href="#i-play"/></svg><span id="startLabel">Play</span></button>
+    <button id="continueRide" hidden>Resume<span id="savedDistance"></span></button>
+  </div>
+</section>
+</main>
+<dialog id="guide" aria-labelledby="guideTitle">
+<form method="dialog" class="x"><button aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
+<h2 id="guideTitle">Country ride</h2>
+<div class="rideOnly">
+<p>Follow the lane as far as you like. Pick a turn before the junction, or tap a marked branch on the road.</p>
+<div class="keys">
+<div><span>Choose a turn</span><b>← &nbsp; →</b></div>
+<div><span>Pedal &nbsp;/&nbsp; brake</span><b>Hold ↑ &nbsp; ↓</b></div>
+<div><span>Pause &nbsp;/&nbsp; ride</span><b>Space</b></div>
+<div><span>Turn around</span><b>U</b></div>
+<div><span>Zoom</span><b>Scroll or pinch</b></div>
+<div id="flightKeys" hidden><span>Norway / cyclist</span><b>Z</b></div>
+<div><span>Next light</span><b>L</b></div>
+<div><span>Time of day</span><b>T</b></div>
+<div><span>Hide controls</span><b>Tap the view</b></div>
+</div>
+</div>
+<div class="rule"><span>Cruising speed</span><output id="speedSetting">20 km/h</output></div>
+<input id="cruise" aria-label="Cruising speed in kilometers per hour" min="2" max="40" type="range" step="1" value="20">
+<div class="timing">
+  <div class="rule"><label for="duration">Opening transition</label><output id="seconds" for="duration">3 s</output></div>
+  <input id="duration" type="range" min="1" max="10" step="0.5" value="3">
+  <div class="ends" aria-hidden="true"><span>1 s</span><span>10 s</span></div>
+</div>
+<button class="primary" id="doneSettings">Done</button>
+<div class="rideOnly">
+<button id="guideMaps" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-map"/></svg>Route map<kbd>G</kbd></button>
+<button id="home" title="Start over (Home)" aria-keyshortcuts="Home"><svg aria-hidden="true"><use href="#i-home"/></svg>Start over<kbd>Home</kbd></button>
+<button id="guideCompare" aria-keyshortcuts="C" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-compare"/></svg>Compare with drawing<kbd>C</kbd></button>
+<button id="previous" hidden>Resume previous ride</button>
+<div class="modalActions"><button class="primary" id="resume">Back to ride</button></div>
+<p class="caption">Your route is remembered on this device. A new landscape starts a fresh ride.</p>
+</div>
+</dialog>
+<dialog id="mapsDialog" aria-labelledby="mapsTitle">
+  <form method="dialog" class="x"><button aria-label="Close ride details"><svg><use href="#i-close"/></svg></button></form>
+  <h2 id="mapsTitle">About the ride</h2>
+  <p class="artistCredit">This ride began with <a href="https://www.reddit.com/r/isometric/comments/1yk0wyl/lund_farm_in_norway/" target="_blank" rel="noopener noreferrer"><em>Lund Farm in Norway</em></a>, an illustration by <a href="https://www.reddit.com/user/etlund/" target="_blank" rel="noopener noreferrer">u/etlund</a> on Reddit's r/isometric.</p>
+  <div class="routes">
+    <button id="hybridRide" class="route">
+      <img src="hybrid.webp" width="780" height="470" alt="">
+      <span class="routeText"><strong>Ride from the painting</strong><span>77 km of roads and paths</span></span>
+      <svg aria-hidden="true"><use href="#i-play"/></svg>
+    </button>
+  </div>
+  <p class="flightHint">Scroll or pinch out to see Norway. Drag to explore. Tap the bike to return.</p>
+  <div class="mapLinks">
+    <p><a href="https://www.google.com/maps/@60.10123,11.23698,254m/data=!3m1!1e3" target="_blank" rel="noopener noreferrer">View the farms on Google Maps</a> · Ullensaker, Norway</p>
+    <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL).</p>
+    <p class="licenseNote">Country Ride is a non-commercial project. Its original code is <a href="LICENSE.txt" target="_blank" rel="noopener">MIT licensed</a>. The illustration belongs to u/etlund. Map data, imagery and fonts have separate licenses.</p>
+    <details id="sources"><summary>Map sources and other licenses</summary>
+    <p>Roads, fields and building footprints © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. The <a href="ullensaker.js" download>survey data</a> and <a href="hybrid-data.js" download>illustrated adaptation</a> are available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License 1.0</a>.</p>
+    <p>Meta and World Resources Institute (WRI), <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">High Resolution Canopy Height Maps, v2</a> (2026). Source imagery © 2016 Vantor. Accessed 13 December 2026. Height estimates converted to <a href="canopy.png" download>4 m samples</a> for illustrated trees under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+    <p>Satellite imagery from <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Resampled and painted for this ride. Blue Marble imagery from <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/" target="_blank" rel="noopener">NASA Earth Observatory</a> via NASA EOSDIS GIBS.</p>
+    <p>The roads and fields curve around the painted farms. Farther out, they follow the mapped landscape. Crop divisions, roof colors and individual trees are illustrative.</p>
+    <p>Typefaces <a href="Fraunces-license.txt" target="_blank" rel="noopener">Fraunces</a> and <a href="DMSans-license.txt" target="_blank" rel="noopener">DM Sans</a> are distributed under the SIL Open Font License.</p>
+    </details>
+  </div>
+</dialog>
+<dialog id="atlasDialog" aria-labelledby="atlasTitle">
+  <form method="dialog" class="x"><button aria-label="Close route map"><svg><use href="#i-close"/></svg></button></form>
+  <h2 id="atlasTitle">Ullensaker</h2>
+  <div class="mapLegend"><span id="loopLength">7.16 km loop</span><span id="atlasStreet">You</span></div>
+  <canvas id="atlas" width="1152" height="1152" aria-label="Map around the farms in Ullensaker. Select a road to ride from there."></canvas>
+  <div id="atlasHint" role="status">Tap a road to ride from there.</div>
+  <div class="modalActions"><button id="switchMap"><svg aria-hidden="true"><use href="#i-map"/></svg>About</button>
+    <button id="restartLoop" class="primary">Restart loop</button>
+  </div>
+  <a class="atlasCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+</dialog>
+<dialog id="study" aria-label="Compare the landscape with the original drawing">
+<div class="studyTop">
+  <div class="studyTools">
+    <h2 class="studyTitle">Art comparison</h2>
+    <div id="studyClock">
+      <button id="studyTime" aria-label="Time of day" aria-keyshortcuts="T L Shift+L" aria-controls="studyTimePanel" aria-expanded="false" title="Time of day (T)">
+        <svg aria-hidden="true"><use href="#i-sun"/></svg><span id="studyLightName">Day</span><span id="studyClockFace">15:55</span><svg aria-hidden="true"><use href="#i-chevron"/></svg>
+      </button>
+      <section id="studyTimePanel" class="clockPanel" hidden aria-label="Comparison lighting">
+        <div class="clockRow"><label for="studyHour">Time of day</label><output id="studyTimeLabel" for="studyHour" aria-live="off">15:55</output></div>
+        <input id="studyHour" class="skyRange" type="range" min="0" max="1439" step="1" value="955">
+        <div id="studyMoments" class="moments" role="group" aria-label="Lighting presets"></div>
+      </section>
+    </div>
+  </div>
+  <div class="magnify" role="group" aria-label="Comparison zoom">
+    <button id="shrink" aria-label="Zoom out"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <button id="fitArt" aria-label="Fit both images to the frame" title="Reset zoom (0)">Fit</button>
+    <button id="enlarge" aria-label="Zoom in"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+  <button id="closeStudy" title="Back to ride (Esc)" aria-label="Back to ride"><span>Back to ride</span><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+</div>
+<div id="worktop">
+  <div id="spread">
+  <div id="artFrame">
+    <div id="artPair">
+      <canvas id="studyGame" aria-label="Game landscape"></canvas>
+      <img id="drawing" alt="Original painting of the farms" width="1080" height="898" draggable="false">
+    </div>
+    <div id="seam" hidden aria-hidden="true"><span></span></div>
+  </div>
+  <div id="sideFrame"><img id="secondDrawing" width="1080" height="898" alt="Original drawing" draggable="false"></div>
+  </div>
+</div>
+<div class="studyFoot">
+  <div id="viewModes" role="group" aria-label="Comparison mode">
+    <button id="overlay" aria-pressed="true"><svg aria-hidden="true"><use href="#i-stack"/></svg>Overlay</button>
+    <button id="wipe" aria-pressed="false"><svg aria-hidden="true"><use href="#i-compare"/></svg>Split</button>
+    <button id="twin" aria-pressed="false" title="See both in full (V)"><svg aria-hidden="true"><use href="#i-pair"/></svg>Pair</button>
+  </div>
+  <div id="artMix">
+    <button id="gameOnly" title="Show only the game">Game</button>
+    <input id="opacity" type="range" min="0" max="100" step="1" value="50" aria-label="Drawing opacity" autofocus>
+    <button id="originalOnly" title="Show only the original drawing">Drawing</button>
+    <output id="fraction" for="opacity">50%</output>
+  </div>
+</div>
+</dialog>
+<dialog id="picture">
+<form method="dialog" class="x"><button aria-label="Close picture"><svg><use href="#i-close"/></svg></button></form>
+<h2 id="shotTitle"></h2>
+<img id="photo" alt="Your bicycle ride through the countryside">
+<div class="modalActions"><button id="backPhoto">Back to ride</button><a id="save" class="primary" download="Ride.png">Save picture</a></div>
+</dialog>
+<script defer src="lanes.js"></script><script defer src="daylight.js"></script><script defer src="paint.js"></script><script defer src="world.js"></script><script defer src="houses.js"></script><script defer src="rider.js"></script><script defer src="homesteads.js"></script><script defer src="lund.js"></script>
+<script defer src="ullensaker.js"></script><script defer src="routes.js"></script><script defer src="buildings.js"></script><script defer src="valley.js"></script><script defer src="atlas.js"></script>
+<script defer src="hybrid-data.js"></script><script defer src="hybrid-fields.js"></script><script defer src="hybrid-farms.js"></script><script defer src="old-hybrid.js"></script><script defer src="illustration.js"></script>
+<script defer src="lighting-ui.js"></script><script defer src="compare.js"></script><script defer src="opening.js"></script><script defer src="wash.js"></script><script defer src="flight.js"></script><script defer src="horizon.js"></script><script defer src="ride.js"></script>
+</body></html>
