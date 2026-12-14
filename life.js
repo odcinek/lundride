@@ -63,6 +63,7 @@ const valleyLife=(()=>{
   let time=0,work=0,dogs=[],stacks,lanes,underpasses;
 
   function restore(state){
+    flightTimes=perches.map((_,i)=>state?.birds?.[i]??-1);
     time=state?.time??0;
     work=state?.work??0;
     dogs=yards.map(([id,start,end],i)=>{
@@ -76,7 +77,7 @@ const valleyLife=(()=>{
     });
   }
   function save(){
-    return {time,work,dogs:dogs.map(({s,v,face,wait,stride})=>({s,v,face,wait,stride}))};
+    return {time,work,birds:flightTimes.slice(),dogs:dogs.map(({s,v,face,wait,stride})=>({s,v,face,wait,stride}))};
   }
 
   function chase(dog,p,dt,day){
@@ -114,6 +115,7 @@ const valleyLife=(()=>{
     // erases the swaths already cut or fast-forwards a machine.
     work+=dt*progress(5.8,6.6,light.hour)*(1-progress(18.7,19.45,light.hour));
     const p=rider.pos;
+    stirFlock(p,dt);
     for(const dog of dogs)chase(dog,p,dt,light.night<.85);
   }
 
@@ -383,6 +385,139 @@ const valleyLife=(()=>{
     }
   }
 
+  // Birds wait on the last few posts. The rider or collie can flush
+  // them in either direction. Stay away until the lane is quiet again.
+  const perches=[7,5,4,2];
+  let flightTimes=[];
+  function stirFlock(p,dt){
+    const dog=dogs[0],q=dog.run.at(dog.s);
+    for(const [i,n] of perches.entries()){
+      const post=dog.posts.at(-n);
+      const near=dist(p,post)<18||dist(q,post)<12;
+      let t=flightTimes[i];
+      if(t<0){
+        if(near)t=0;
+      }else{
+        t+=dt;
+        if(near&&t<13)t=Math.min(t,12);
+        if(t>=18)t=-1;
+      }
+      flightTimes[i]=t;
+    }
+  }
+
+  function flock(c){
+    const dark=pigment('#252830'),grey=pigment('#515566');
+    for(const [i,n] of perches.entries()){
+      const p=dogs[0].posts.at(-n),t=flightTimes[i];
+      const out=progress(0,5,t)-progress(13,18,t);
+      const x=(14+i*3)*out+sin(time*1.1+i)*out*6;
+      const y=-(31+i*6+5*cos(time*1.1+i))*out;
+      const h=1.43+clamp(Math.min(t,18-t),0,1)*3+out*(6+i)+.5*sin(4*time+i)*out;
+      c.save();c.translate(p.x+x,(p.y+y)*K);
+      if(t>=0)shadow(c,0,0,1,.3,h);
+      c.translate(0,-h);c.scale(t>=13?-1:1,1);
+      if(t<0){
+        disc(c,0,-.37,.38,.51,dark,-.4);
+        disc(c,.21,-.78,.25,.24,dark);
+        polygon(c,dark,[[-.23,-.48],[-.8,.07],[-.19,-.12]]);
+        stroke(c,dark,.13,[.35,-.78],[.65,-.72]);
+        disc(c,-.09,-.4,.22,.12,grey,-.65);
+      }else{
+        const beat=sin(time*(22+i)+i),tip=1.32*beat;
+        disc(c,0,0,.69,.24,dark,-.24);
+        polygon(c,dark,[[-.38,0],[-1.1,.1],[-1,.43]]);
+        for(const side of [-1,1]){
+          const dy=side*.51-tip;
+          polygon(c,side<0?grey:dark,[[.35,0],[side*.65,dy*.6-.3],[side*1.46-.31,dy],[side*.48-.39,dy*.44],[-.4,.12]]);
+        }
+      }
+      c.restore();
+    }
+  }
+
+  function hens(c){
+    for(let i=0;i<5;i++){
+      const t=(time*.12+i*.37)%1;
+      const walk=progress(.1,.37,t)-progress(.61,.85,t);
+      const step=walk>0&&walk<1;
+      const peck=step?0:Math.max(0,sin(time*8+i*4))**3;
+      const coat=pigment(['#ffeccc','#bd5629','#efe6d8','#997564','#dd8945'][i]);
+      const foot=pigment('#e8a02e');
+      c.save();c.translate(26+i*3.13+walk*2.4,(-17.8+sin(i*4)*2.2)*K);
+      shadow(c,0,0,.88,.26,.52);
+      c.scale(t>.49&&t<.96?-1:1,1);
+      for(const s of [-1,1])stroke(c,foot,.11,[s*.13,-.48],[s*(.15+.24*sin(walk*16)),0]);
+      c.translate(0,step?-.11*abs(sin(walk*16)):0);
+      polygon(c,coat,[[-.42,-.7],[-.97,-1.23],[-.77,-.47],[-.26,-.36]]);
+      disc(c,0,-.67,.66,.48,coat);
+      disc(c,-.17,-.61,.43,.29,'#55291542',-.22);
+      c.translate(.49+.34*peck,-1.13+.86*peck);
+      disc(c,0,0,.32,.33,coat);
+      disc(c,0,-.28,.23,.14,pigment('#cc3927'));
+      polygon(c,foot,[[.27,-.12],[.57,.07],[.25,.13]]);
+      disc(c,.13,-.07,.065,.065,'#2a2119');
+      c.restore();
+    }
+  }
+
+  function washing(c){
+    c.save();c.translate(6,47*K);
+    for(const x of [0,12]){
+      const y=x*.084;
+      stroke(c,'#1a251f5a',.29,[x,y],[x+light.dx*3,y+light.dy*3]);
+      stroke(c,pigment('#805338'),.31,[x,y],[x,y-3.4]);
+    }
+    const rope=x=>[x,.084*x-3.2+.33*sin(x*PI/12)];
+    stroke(c,pigment('#c1b499'),.095,rope(0),rope(6),rope(12));
+    const gust=.58+.35*sin(time*1.5)+.22*sin(time*3.6);
+    for(const [i,color] of ['#fff5da','#98b3c6','#d88466','#fffbea','#acc6cb'].entries()){
+      const x=.55+i*2.25,w=i===1||i===2?1.38:2;
+      const drop=w+.23,hem=[];
+      for(let j=0;j<=6;j++){
+        const a=x+j*w/6,b=sin(time*4-a*2.2);
+        hem.push([a+gust+.18*b,rope(a)[1]+drop-.32*gust+.17*b]);
+      }
+      polygon(c,pigment(color),[rope(x+w),rope(x),...hem]);
+      stroke(c,'#53413655',.12,...hem);
+    }
+    c.restore();
+  }
+
+  function ducks(c,p,i){
+    for(let j=0;j<3;j++){
+      const a=time*.47+i*3-j*.72,x=2.24*cos(a),y=.66*sin(a)-x*.33;
+      c.save();c.translate(p.x+x,p.y*K+y);
+      const size=j?.69:1,face=clamp(-4*sin(a),-1,1);
+      c.scale(size,size);
+      stroke(c,'#fff7d583',.11,[-1.3*face,-.28],[0,0],[-1.3*face,.29]);
+      disc(c,0,-.17,.6,.32,pigment(j?'#f0b948':'#fff7df'));
+      disc(c,.42*face,-.57,.26,.26,pigment(j?'#ffdf88':'#205349'));
+      stroke(c,pigment('#ffa23a'),.15,[.58*face,-.55],[.92*face,-.52]);
+      c.restore();
+    }
+  }
+
+  function farmLife(c,visible){
+    if(visible(12,48,10))washing(c);
+    if(light.night<.65){
+      if(visible(34,-18,12))hens(c);
+      if(visible(89,-49,55))flock(c);
+      ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))ducks(c,p,i)});
+    }
+    if(light.night>.2&&visible(41,-15,70)){
+      // Two bats hunting above the lane at dusk.
+      for(let i=0;i<2;i++){
+        const t=time*(.55+i*.13)+i*4,x=38+39*sin(t);
+        const y=(-.23*x+13*sin(t*2))*K-8+2*cos(4*t);
+        const v=sin(34*t);
+        c.save();c.globalAlpha*=progress(.2,.65,light.night);
+        polygon(c,'#111421',[[x-1.54,y-v],[x-.59,y-.42],[x,y],[x+.59,y-.42],[x+1.54,y-v],[x+.45,y+.22],[x,y+.5],[x-.45,y+.22]]);
+        c.restore();
+      }
+    }
+  }
+
   function findChimneys(){
     // Project one existing stack, using the same ridge and height as
     // drawFarmBuilding. Only some houses have a stove going.
@@ -514,6 +649,7 @@ const valleyLife=(()=>{
       collie(c,dog,i);fence(c,dog.posts);
     }
     if(!reduce){
+      farmLife(c,visible);
       ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))ripple(c,p,i)});
       stacks??=findChimneys();
       for(const stack of stacks)if(visible(stack.x,stack.y,19))smoke(c,stack);
