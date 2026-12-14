@@ -380,9 +380,11 @@ function animate(now){
  if(!cam)cam={...p,ax:cos(a),ay:sin(a)};
  let follow=1-Math.exp(-3.45*dt);
  cam.ax=mix(cam.ax,cos(a),follow);cam.ay=mix(cam.ay,sin(a),follow);
- // Ease from the painting into the follow camera at the first junction.
+ // The opening sets its own zoom. Only a later player zoom should
+ // release the camera from the painting before the first junction.
+ const zoomDelta=leavingPainting?0:abs(z-(cam.startZoom??1));
  const intro=atPainting?1:paintedStart()?(1-progress(23,43,rider.meters))*
-   (1-progress(.03,.64,abs(z-(cam.startZoom??1))))*(1-progress(.1,.9,abs(a+.13))):0;
+   (1-progress(.03,.64,zoomDelta))*(1-progress(.1,.9,abs(a+.13))):0;
  cam.x=(1-intro)*(p.x+cam.ax*Math.min(12,W*.096/scale))-offset.x/scale;
  cam.y=(1-intro)*(p.y+cam.ay*Math.min(13,H*.13/scale/K))-offset.y/scale/K;
  if(farmView&&worldSeed===REAL){
