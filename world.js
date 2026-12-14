@@ -745,33 +745,53 @@ const landscape={
  },
  // Only accept results that still cover the camera. Old zooms, jumps
  // across the atlas and time changes must never flash a stale painting.
- draw(c,w,h,x,y,s,coverage,light,moving){
+ draw(c,w,h,x,y,s,coverage,light,moving,preview){
   const elapsed=f=>Math.min(abs(f.hour-light.hour),24-abs(f.hour-light.hour));
-  const covers=f=>f&&f.seed===worldSeed&&w===f.w&&h===f.h&&
-   abs(x-f.x)*f.s+w*coverage*f.s/s/2<=w/2+f.mx-1&&
-   abs(y-f.y)*f.s*K+h*coverage*f.s/s/2<=h/2+f.my-1;
+  // Spare pixels around the view, in the cached image's coordinates.
+  const margin=f=>!f||f.seed!==worldSeed?-1:Math.min(
+   f.mx+f.w/2-abs(x-f.x)*f.s-w*coverage*f.s/s/2,
+   f.my+f.h/2-abs(y-f.y)*f.s*K-h*coverage*f.s/s/2);
   if(this.latest){
    const {frame,image}=this.latest;
    this.latest=null;
-   if(covers(frame)&&elapsed(frame)<.1&&(s===frame.s||moving||!covers(this.bitmap?.frame))){
+   if(margin(frame)>=1&&elapsed(frame)<.1&&(s===frame.s||margin(this.bitmap?.frame)<1)){
     this.bitmap?.image.close();
     this.bitmap={frame,image};
    }else image.close();
   }
   // A change of light can wait for the new exposure. Keep scrolling the
   // current image instead of blocking on a second copy of the terrain.
-  const f=this.bitmap?.frame,usable=covers(f);
-  if(!usable||s!==f.s||elapsed(f)>=1/60-1e-8||
-     abs(x-f.x)*s>(f.mx-w*(coverage-1)/2)*.42||
-     abs(y-f.y)*s*K>(f.my-h*(coverage-1)/2)*.42){
+  const f=this.worker?this.bitmap?.frame:viewStamp;
+  const spare=margin(f),usable=spare>=1;
+  // Intermediate pinch scales expire before the worker can draw them.
+  // Keep requesting ahead on rides, and recenter on long drags.
+  if(this.worker&&(!moving||!preview||s===f?.s)&&
+     (!usable||s!==f.s||f.w!==w||f.h!==h||elapsed(f)>=1/60-1e-8||
+      abs(x-f.x)*s>(f.mx-w*(coverage-1)/2)*.42||
+      abs(y-f.y)*s*K>(f.my-h*(coverage-1)/2)*.42)){
    this.request(w,h,x,y,s,coverage,light);
   }
-  if(!usable)return false;
+  if(!usable&&!preview)return false;
+  if(preview){
+   // Blend to the registered map before the bitmap runs out of border.
+   // Fade high detail back in after the worker catches the camera.
+   const now=performance.now();
+   if(!usable)this.reveal=now;
+   const alpha=progress(1,56,spare)*progress(0,130,now-(this.reveal??-Infinity));
+   if(alpha<1){
+    preview(c);
+    if(!alpha)return true;
+    c.globalAlpha*=alpha;
+   }
+  }
   const ratio=s/f.s;
-  const left=w/2+(f.x-x)*s-(w/2+f.mx)*ratio;
-  const top=h/2+(f.y-y)*s*K-(h/2+f.my)*ratio;
-  const img=this.bitmap.image;
-  c.drawImage(img,left,top,img.width*ratio,img.height*ratio);
+  const left=w/2+(f.x-x)*s-(f.w/2+f.mx)*ratio;
+  const top=h/2+(f.y-y)*s*K-(f.h/2+f.my)*ratio;
+  const img=this.worker?this.bitmap.image:viewCache;
+  // Crop in source coordinates before magnifying a cached view. Keep
+  // the overscan used by the opening when it draws at a smaller scale.
+  if(preview&&coverage===1&&ratio!==1)c.drawImage(img,-left/ratio,-top/ratio,w/ratio,h/ratio,0,0,w,h);
+  else c.drawImage(img,left,top,img.width*ratio,img.height*ratio);
   return true;
  }
 };
@@ -779,9 +799,10 @@ const landscape={
 // Recompose the painting once per game minute or at the edge of the
 // overscan. A pixel-aligned origin keeps roads still as shadows grow.
 let viewCache=null, viewStamp=null, waitingForPaint=false;
-function paintWindow(c,w,h,x,y,s,moving,light,coverage=1){
+function paintWindow(c,w,h,x,y,s,moving,light,coverage=1,preview=null){
  coverage=Math.max(1,coverage);
- if(landscape.worker&&worldSeed===HYBRID&&landscape.draw(c,w,h,x,y,s,coverage,light,moving))return;
+ if(worldSeed===HYBRID&&(landscape.worker||moving&&preview)&&
+    landscape.draw(c,w,h,x,y,s,coverage,light,moving,preview))return;
  // Keep the opening's wider cache through the handoff to the normal camera.
  const extraX=Math.max(0,Math.ceil(w*(coverage-1)/2)),extraY=Math.max(0,Math.ceil(h*(coverage-1)/2));
  const mx=extraX+96,my=extraY+96;

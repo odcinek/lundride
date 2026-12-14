@@ -105,7 +105,9 @@ const flight={
    }
   }else{
    zoom=clamp(zoom,zoomFloor(),zoomCeiling());
-   z=zoomStep(z,zoom,dt,this.auto&&!reduce?2.28:6.5);
+   // A pinch is already continuous. Follow the fingers on the next frame
+   // instead of running a second easing animation behind them.
+   z=touchPoints.size>1?zoom:zoomStep(z,zoom,dt,this.auto&&!reduce?2.28:6.5);
    if(z===zoom)this.auto=false
   }
  },

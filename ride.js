@@ -36,7 +36,7 @@ let holdTime=!!savedRide?.holdTime,light=lightAt(hour),scrubbing=false,lastMinut
 worldSeed=HYBRID;
 let rider=newRide(),cruise=clamp(savedRide?.cruise||defaultCruise,2,maxCruise),zoom=1,z=1;
 let paused=true,speed=0,up=false,down=false;
-let H,W,dpr,scale,baseScale,clock=0,phase=0,cam,offset={x:0,y:0},drag=false,current=0;
+let H,W,dpr,fullDpr,scale,baseScale,clock=0,phase=0,cam,offset={x:0,y:0},drag=false,current=0;
 let bare=false,markers=[],toastTimer,lastUpdate=-50,lastSave=0,lastTick=0,frameToken,started=false;
 let birdStart=5,swifts=[],lastLocality='',previewEdge,previewOptions=[];
 const touchPoints=new Map();
@@ -47,19 +47,27 @@ function saveRide(){
  savedRide=routeState();
  try{localStorage.setItem(routeKey,JSON.stringify(savedRide))}catch(_){}
 }
+// Only the terrain canvas changes resolution. Keep the controls, gesture
+// coordinates and camera in CSS pixels, and restore detail as motion ends.
+function setResolution(ratio){
+ dpr=ratio;
+ const w=Math.round(W*dpr),h=Math.round(H*dpr);
+ if(canvas.width!==w)canvas.width=w;
+ if(canvas.height!==h)canvas.height=h;
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';
+}
 function size(){
  W=stage.clientWidth;H=stage.clientHeight;
  if(!W||!H)return;
- dpr=Math.min(window.devicePixelRatio||1,W<=800?2.25:1.75,Math.sqrt(4650000/(W*H)));
+ fullDpr=Math.min(window.devicePixelRatio||1,W<=800?2.25:1.75,Math.sqrt(4650000/(W*H)));
  const tint=$('tint');
  tint.width=384;tint.height=320;edgeShade(tint.getContext('2d'),384,320);
- canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+ setResolution(fullDpr);
  baseScale=Math.max(W/194,H/175,Math.min(6.2,Math.max(4.2,W/184)));
  if(W<710&&H>W)baseScale=Math.max(4.1,H/185);
  // Keep both farmyards in the frame. A portrait display sees farther up the lane.
  if(paintedStart())baseScale=6.5*Math.max(H/2050,Math.min(Math.max(W/1080,H/930),W/860,H/836));
  if(atPainting||leavingPainting)frameOpening();
- ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';
 }
 function districtName(){
  if(worldSeed===HYBRID&&!rider.road.name)return 'Painted valley';
@@ -100,8 +108,9 @@ function choose(s){
 function uturn(){globalThis.lundStats?.event('lund_turn_around');rider.reverse();refresh();toast('Heading back',1050)}
 function speedChange(n){cruise=clamp(n,2,maxCruise);refresh()}
 function zoomButtons(){
- $('minus').disabled=zoom<=zoomFloor()*1.00001;
- $('plus').disabled=zoom>=zoomCeiling()*.99999;
+ const lo=zoom<=zoomFloor()*1.00001,hi=zoom>=zoomCeiling()*.99999;
+ if($('minus').disabled!==lo)$('minus').disabled=lo;
+ if($('plus').disabled!==hi)$('plus').disabled=hi;
 }
 function adjustZoom(n){
  zoom=clamp(n,zoomFloor(),zoomCeiling());
@@ -287,7 +296,7 @@ function showView(clean=false){
  const c=ctx,p=rider.pos,a=rider.angle;
  if(atPainting||leavingPainting)paintOpeningView(c);
  else if(mappedRide()){
-  if(!distantView(c))return;
+  if(!distantView(c,clean))return;
  }else{
   c.setTransform(1,0,0,1,0,0);
   paintWindow(c,canvas.width,canvas.height,cam.x,cam.y,scale*dpr,z!==zoom||drag,light);
@@ -399,7 +408,7 @@ function animate(now){
  if(mappedRide()&&!atPainting&&!leavingPainting)flight.project();
  showView();
  if(now-lastUpdate>90){tickHUD();lastUpdate=now;
-  if(!paused&&!drag&&!leavingPainting&&zoom===z&&(!mappedRide()||z>=.72&&!flight.free))warmAhead(cam.x,cam.y,canvas.width,canvas.height,scale*dpr,cam.ax,cam.ay)
+  if(!paused&&!leavingPainting&&!cameraMoving()&&(!mappedRide()||z>=.72&&!flight.free))warmAhead(cam.x,cam.y,canvas.width,canvas.height,scale*dpr,cam.ax,cam.ay)
  }
  if(!atPainting&&globalThis.lundStats)globalThis.lundStats.frame(now,dt,moved,rider.road.d,z,z<=zoomFloor()*1.05);
  if(now-lastSave>3500){saveRide();lastSave=now}
@@ -523,8 +532,10 @@ async function begin(){
  await Promise.all([loadPaint(),typeof loadLocalTrees==='function'?loadLocalTrees():null,$('original').decode().catch(()=>{})]);
  if(!$('original').naturalWidth)opening.classList.add('no-print');
  else softPrint=featherPrint($('original'));
+ // Load map previews while the first high-detail landscape is painting.
+ horizon.prepare();
  await landscape.prepare(canvas.width,canvas.height,baseScale*z*dpr,Math.max(1,baseScale*z/openingScale),light);
- setupStudy();started=true;horizon.prepare();
+ setupStudy();started=true;
  animate(performance.now());tickHUD();
  if(location.hash==='#compare')openStudy();
  else if(pendingStart)pendingStart();

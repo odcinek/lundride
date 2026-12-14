@@ -110,14 +110,14 @@ const horizon=(()=>{
  function layer(c,img,alpha,[x,y,w,h],view,snap=false){
   if(!img||!(alpha>0))return;
   const {sx,sy,x0,y0}=view;
-  const left=(x-x0)*sx,top=(y-y0)*sy,right=left+w*sx,bottom=top+h*sy;
+  let left=(x-x0)*sx,top=(y-y0)*sy,right=left+w*sx,bottom=top+h*sy;
+  if(snap){
+   left=Math.round(left);top=Math.round(top);right=Math.round(right);bottom=Math.round(bottom);
+  }
   if(right<0||bottom<0||left>canvas.width||top>canvas.height)return;
   c.globalAlpha=alpha;
-  if(snap){
-   c.drawImage(img,Math.round(left),Math.round(top),Math.round(right)-Math.round(left),Math.round(bottom)-Math.round(top));return;
-  }
   const l=Math.max(0,left),t=Math.max(0,top),r=Math.min(canvas.width,right),b=Math.min(canvas.height,bottom);
-  const u=img.width/(w*sx),v=img.height/(h*sy);
+  const u=img.width/(right-left),v=img.height/(bottom-top);
   if(r>l&&b>t)c.drawImage(img,(l-left)*u,(t-top)*v,(r-l)*u,(b-t)*v,l,t,r-l,b-t);
  }
  function paintExtras(c,view,now,art){
@@ -166,7 +166,10 @@ const horizon=(()=>{
   const home=pictures.get('farms-'+scene);
   const farmMix=ramp(1,2.58,scale)*fade(home,now);
   if(extent<=410&&farmMix===1){layer(c,home.img,1,[-550,-550,1100,1100],view);return}
-  if(small?.ready<=now)layer(c,small.img,art,[-3000,-3000,6000,6000],view);
+  // The central detail sheet is opaque once loaded. Avoid resampling
+  // the entire valley underneath it when only this sheet is visible.
+  const covered=extent<999&&fine===1&&fade(pictures.get('detail/'+scene+'-1-1'),now)===1;
+  if(!covered&&small?.ready<=now)layer(c,small.img,art,[-3000,-3000,6000,6000],view);
   if(!fine)for(const name of pictures.keys())if(name.startsWith('detail/')&&!name.endsWith('-1-1'))pictures.delete(name);
   if(fine>.08){
    const used=new Set();
@@ -226,21 +229,29 @@ const horizon=(()=>{
 // The lens changes pitch only after the 3-D foreground has receded.
 // Reuse a slightly overscanned landscape through the last part of the
 // dissolve. Never ask the detailed tree engine for an entire county.
-function distantView(c){
+function cameraMoving(){
+ return zoom!==z||drag||touchPoints.size>1||abs(offset.x)+abs(offset.y)>.5;
+}
+function mapAlreadyPainted(){}
+function distantView(c,clean=false){
  const far=Math.max(ramp(.84,.47,z),progress(2450,2660,maxExtent(cam)));
+ const ready=horizon.ready();
+ if(far>0&&!ready)return false;
+ const moving=!clean&&cameraMoving();
+ const ratio=moving&&ready&&Math.min(W,H)<=820?Math.min(1.35,fullDpr):fullDpr;
+ if(dpr!==ratio)setResolution(ratio);
  if(far>0){
-  if(!horizon.ready())return false;
   horizon.paint(c);
  }else $('airCredit').hidden=true;
  if(far<1){
   const w=canvas.width,h=canvas.height;
-  const moving=zoom!==z||drag;
   const anchor=z<.84?.65:z;
   const k=z/anchor,pitch=slope(scale)/K;
   c.save();
   c.globalAlpha=1-far;
   c.setTransform(k,0,0,k*pitch,w*(1-k)*.5,h*(1-k*pitch)*.5);
-  paintWindow(c,w,h,cam.x,cam.y,baseScale*anchor*dpr,far===0&&moving,light,z<.84?.65/.47:1);
+  paintWindow(c,w,h,cam.x,cam.y,baseScale*anchor*dpr,moving,light,
+    z<.84?.65/.47:1,far>0?mapAlreadyPainted:ready?horizon.paint:null);
   c.restore();
  }
  return true;
