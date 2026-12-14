@@ -147,7 +147,6 @@ function setGuide(){
  if(!timePanel.hidden)showTime(false);
  if(guide.open){guide.close();return}
  guide.classList.toggle('fromPainting',atPainting);
- $('guideTitle').textContent=atPainting?'Settings':'Country ride';
  $('previous').hidden=!previousRide?.ride;
  guide.showModal();clearKeys();saveRide();
  if(atPainting)$('duration').focus({preventScroll:true});
@@ -206,15 +205,9 @@ function startLoop(seed){
  globalThis.lundStats?.beginRide('restart');
  changeRoute(seed);
 }
-$('maps').onclick=$('switchMap').onclick=openMaps;
+$('maps').onclick=$('rideAbout').onclick=$('switchMap').onclick=openMaps;
 $('mapControl').onclick=$('guideMaps').onclick=openRouteMap;
 $('restartLoop').onclick=()=>startLoop(worldSeed);
-function rideIntoPicture(seed){
- mapsDialog.close();
- showPainting(seed);
- startFromPainting();
-}
-$('hybridRide').onclick=()=>rideIntoPicture(HYBRID);
 $('atlas').onclick=e=>{
  const snap=atlasSnap($('atlas'),e.clientX,e.clientY);
  if(!snap){$('atlasHint').textContent='Try closer to a red or cream road.';return}

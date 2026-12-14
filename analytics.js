@@ -9,7 +9,6 @@
  const host='https://'+config.region.toLowerCase()+'.i.posthog.com/batch/';
  // Migrate off the old persistent visitor ID. A refusal from an earlier
  // release still applies, including when another open tab saves it.
- document.getElementById('ridePrivacy').hidden=false;
  const pref='lund.analytics.v1';
  let declined=false;
  try{
@@ -54,13 +53,16 @@
  function event(name,fields={}){
    if(!enabled)return;
    buffer.push({event:name,distinct_id:session,timestamp:new Date().toISOString(),properties:{
-     $session_id:session,$window_id:visit,$process_person_profile:false,$geoip_disable:true,
+     $session_id:session,$window_id:visit,$process_person_profile:false,
+     // Use PostHog's IP lookup once per visit, only on the initial pageview.
+     $geoip_disable:name!=='$pageview',
      $current_url:'https://odcinek.github.io/lundride/',$pathname:'/lundride/',
      $host:'odcinek.github.io',$referring_domain:source,
      $device_type:matchMedia('(pointer: coarse)').matches?(innerWidth<768?'Mobile':'Tablet'):'Desktop',
-     game:'lund',ride_number:ride,screen:view(),...fields
+     game:'lund',game_build:26,ride_number:ride,screen:view(),...fields
    }});
-   if(buffer.length>=12)send();
+   // Send the first view immediately, even if the player leaves in under three seconds.
+   if(name==='$pageview'||buffer.length>=12)send();
    else if(!flushTimer)flushTimer=setTimeout(send,3000);
  }
  function account(now){

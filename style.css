@@ -41,7 +41,7 @@ dialog{color:var(--pine);background:#fcf8ea;border:0;border-radius:22px;width:mi
 dialog::backdrop{background:#0b221762;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 dialog .x{position:absolute;top:17px;right:17px}dialog button:focus-visible,dialog a:focus-visible{outline-color:var(--pine)}
 dialog h2{font-size:2.15rem;padding-right:40px}dialog p{margin:14px 0 20px}
-.keys{border-bottom:1px solid #26352433;padding-bottom:12px}
+.keys{margin-top:16px;border-bottom:1px solid #26352433;padding-bottom:12px}
 .keys>div,.rule,.modalActions{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .keys>div{margin:8px 0}.keys b{font-size:.9rem}.rule{margin:18px 0 10px;font-weight:bold}
 #cruise,#duration{accent-color:var(--pine);width:100%;margin:0;cursor:pointer}
@@ -259,9 +259,9 @@ header{z-index:1}
 #original{display:block;max-width:100%;height:auto;width:min(100cqw,120.26726cqh)}
 .openingHeader,.openingFooter{display:flex;align-items:center;justify-content:center;gap:18px}
 .openingHeader button,#continueRide{filter:drop-shadow(0 1px 3px #071408);text-shadow:0 0 8px #152112}
-.openingHeader button{position:absolute;height:44px;gap:8px;font-weight:700;font-size:.91rem;color:var(--light)}
-#settings{left:var(--side)}
-#openingCompare{right:var(--side)}
+.openingHeader{justify-content:flex-start}
+.openingHeader button{height:44px;gap:8px;font-weight:700;font-size:.91rem;color:var(--light)}
+#openingCompare{margin-left:auto}
 .openingHeader button svg{width:19px;height:19px}
 #startRide{height:52px;padding:0 36px 0 29px;border-radius:32px;gap:9px;
  color:#183829;background:var(--light);font-size:1.13rem;font-weight:700;
@@ -274,8 +274,11 @@ header{z-index:1}
 #stage.departing #opening{background:none;pointer-events:none;opacity:var(--titles,1)}
 .no-print #original{visibility:hidden}
 @media(max-width:600px){
- .openingHeader button{width:44px}.openingHeader button svg{width:23px;height:23px}
- .openingHeader button span{display:none}
+ .openingHeader{gap:12px}
+ .openingHeader button{gap:6px;padding-inline:4px}
+ #openingCompare{width:44px}
+ #openingCompare svg{width:23px;height:23px}
+ #openingCompare span{display:none}
  #opening{--rim:10px}
  .openingFooter{gap:12px}
  #startRide{height:49px;padding:0 29px 0 23px}
@@ -290,32 +293,26 @@ header{z-index:1}
 }
 
 /* Map selection and the local road atlas */
-#maps{left:var(--side)}
-#maps span{display:inline}
-#settings{left:calc(var(--side) + 94px)}
 #mapControl{min-width:0;min-height:43px;gap:9px;justify-content:flex-start}
-#mapControl svg{width:21px;height:21px;filter:drop-shadow(0 1px 3px #071408)}
+#mapControl svg{flex:none;width:21px;height:21px;filter:drop-shadow(0 1px 3px #071408)}
 #mapControl:hover{color:#ffd98e}
 nav{flex:none}
+nav>button span{display:none}
+@media(min-width:840px){
+ nav>button{width:auto;gap:8px;border-radius:24px;padding-inline:14px;font-size:.9rem;font-weight:700}
+ nav>button svg{width:20px;height:20px}
+ nav>button span{display:inline}
+}
 .atlasCredit:hover,.mapLinks a:hover,#sources summary:hover{text-decoration:underline}
 #guideMaps{width:100%;border-top:1px solid #26352426;min-height:46px;gap:9px;font-size:.94rem;font-weight:bold}
 #guideMaps svg{width:19px;height:19px}#guideMaps kbd{margin-left:auto;font:inherit;font-size:.86rem;opacity:.74}
 #guideMaps:hover{background:#1e382609}
 #mapsDialog{width:min(94vw,510px);padding:28px 28px 22px}
-.routes{display:grid;grid-template-columns:1fr;gap:18px;margin:22px 0 17px}
-.route{display:grid;grid-template-columns:1fr 37px;gap:14px 4px;text-align:left;align-content:start;border-radius:14px 14px 0 0}
-.route img{grid-column:1/-1;display:block;width:100%;height:auto;aspect-ratio:1.6;object-fit:cover;border-radius:14px;transition:filter .18s}
-.route svg{width:36px;height:36px;border-radius:50%;padding:9px;background:var(--pine);color:var(--light)}
-.route:hover svg{background:#41624a}
-.route:hover img{filter:brightness(1.09)}
-.routeText{display:grid;gap:4px;font-size:.9rem}
-.routeText strong{font:400 1.42rem/1.1 Fraunces,Georgia,serif;letter-spacing:-.04em}
-.routeText span,.mapLinks,.atlasCredit{color:#506353}
+.mapLinks,.atlasCredit{color:#506353}
 #mapsDialog .artistCredit{margin:10px 0 0;font-size:1rem}
 .artistCredit em{font:italic 1.08em Fraunces,Georgia,serif}
 .artistCredit a,.mapLinks a{display:inline;color:var(--pine);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#65816b}
 .artistCredit a:hover,.mapLinks a:hover{text-decoration-color:currentColor}
-#mapsDialog .route img{max-height:23svh;object-position:50% 48%}
 .mapLinks{border-top:1px solid #2437212b;padding-top:12px;font-size:.89rem}
 .mapLinks p{margin:0 0 6px}
 .mapLinks .licenseNote{margin:12px 0;color:var(--pine)}
@@ -332,16 +329,10 @@ nav{flex:none}
 #switchMap svg{width:19px}
 .atlasCredit{font-size:12px;display:flex;justify-content:center;margin-top:6px}
 @media(max-width:600px){
- #maps{width:auto;padding-left:10px}
- #settings{left:calc(var(--side) + 90px)}
  #mapControl{gap:6px}
  #mapControl svg{width:20px;height:20px}
  #mapsDialog,#atlasDialog{padding:21px 18px 17px}
  #mapsDialog .x,#atlasDialog .x{top:15px;right:12px}
- .routes{grid-template-columns:1fr;gap:24px}
- .route{gap:10px 5px}
- .route img{aspect-ratio:auto;height:min(16.6svh,35vw)}
- .routeText strong{font-size:1.34rem}
  .mapLinks{font-size:.87rem}
  #locality{white-space:normal;line-height:1.2;font-size:.79rem;letter-spacing:0;text-align:left;margin-right:4px}
  .mapLegend{gap:13px;font-size:.81rem}
@@ -358,7 +349,6 @@ nav{flex:none}
  #atlas{grid-row:1/6;grid-column:1}
  #atlasHint{align-self:center;margin:0 0 10px}
  #atlasDialog .modalActions button{font-size:.94rem}
- .route img{height:min(32svh,175px)}
 }
 
 @media(min-width:376px) and (max-width:407px){
@@ -372,24 +362,10 @@ nav{flex:none}
 
 @media(min-width:601px) and (max-width:825px){
  #mapsDialog{padding-inline:19px}
- .routes{gap:12px}
- .route{grid-template-columns:1fr 27px;gap:12px 2px}
- .route svg{width:27px;height:27px;padding:6px}
- .routeText{font-size:.78rem}
- .routeText strong{font-size:1.3rem}
 }
 @media(max-width:600px){
- .routes{gap:17px;margin-top:16px}
- .routeText{gap:1px}
- .routeText strong{font-size:1.25rem}
  #startRide{padding-inline:19px 23px}
  .openingFooter{gap:7px}
-}
-@media(max-width:600px) and (max-height:735px){
- .route{grid-template-columns:min(26vw,97px) 1fr 29px;gap:11px}
- .route img{grid-column:1;height:min(14svh,96px);border-radius:10px}
- .route svg{height:29px;width:29px;padding:6px}
- .routeText{font-size:.8rem}
 }
 
 /* One control for the full ascent and the return flight. */
@@ -404,7 +380,7 @@ nav{flex:none}
 #airCredit{position:absolute;bottom:0;right:0;background:#101d18b8;font-size:12px;line-height:18px;
  padding:0 7px;color:#fff9e7;text-align:right;border-radius:4px 0 0 0;pointer-events:none}
 #airCredit a:hover{text-decoration:underline}
-#mapsDialog .flightHint{font-size:.94rem;color:#34543d;margin:0 0 15px}
+#mapsDialog .flightHint{font-size:.94rem;color:#34543d;margin:14px 0 15px}
 @media(max-width:780px){
  #airCredit span{display:none}
  #fly,#startOver{width:40px;height:40px}

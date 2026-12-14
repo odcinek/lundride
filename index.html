@@ -6,7 +6,7 @@
 <meta name="description" content="Ride from the painting into the lanes and fields of Ullensaker, Norway.">
 <title>Country Ride</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=25">
 <link rel="preload" href="lund-original.jpg" as="image" fetchpriority="high">
 <link rel="preload" href="grove.webp" as="image"><link rel="preload" href="paper.webp" as="image">
 </head><body>
@@ -18,7 +18,7 @@
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.9 14.4A9.2 9.2 0 0 1 9.6 3.1a9.2 9.2 0 1 0 11.3 11.3Z"/><path d="M17 3v5m-2.5-2.5h5"/></symbol>
 <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9.5 12 15 18 9.5"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></symbol>
-<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3.6 6h17M3.6 12h17m-17 6h17"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M11 11h1v5m-1.3 0h2.6M12 7.7v.2"/></symbol>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
 <symbol id="i-left" viewBox="0 0 24 24"><path d="M18.3 20v-7q0-5-5-5H4m5-5L4 8l5 5"/></symbol>
@@ -45,7 +45,8 @@
 <button id="nextLight" aria-label="Next lighting preset" title="Next lighting preset (L)" aria-keyshortcuts="L Shift+L"><svg aria-hidden="true"><use href="#i-sun"/></svg><span id="lightName">Day</span></button>
 <button id="sky" aria-controls="timePanel" aria-expanded="false" title="Time of day (T)" aria-label="Time of day" aria-keyshortcuts="T"><span id="rideClock">15:55</span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
 </div>
-<button id="menu" title="Ride options and controls (?)" aria-label="Ride options and controls"><svg><use href="#i-menu"/></svg></button>
+<button id="rideAbout" title="About" aria-label="About" aria-haspopup="dialog" aria-controls="mapsDialog"><svg aria-hidden="true"><use href="#i-info"/></svg><span>About</span></button>
+<button id="menu" title="Settings (?)" aria-label="Settings" aria-haspopup="dialog" aria-controls="guide" aria-keyshortcuts="I /"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
 </nav>
 <section id="timePanel" class="clockPanel" hidden aria-label="Time of day">
 <div class="clockRow"><label for="hour">Time of day</label><output id="timeLabel" for="hour" aria-live="off">16:30</output></div>
@@ -75,8 +76,8 @@
 <div id="toast" role="status"></div>
 <section id="opening" aria-label="Start a ride">
   <div class="openingHeader">
-    <button id="maps" aria-keyshortcuts="G" title="About the ride (G)" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-map"/></svg><span>About</span></button>
-    <button id="settings" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
+    <button id="maps" aria-label="About" aria-keyshortcuts="G" title="About (G)" aria-haspopup="dialog" aria-controls="mapsDialog"><svg aria-hidden="true"><use href="#i-info"/></svg><span>About</span></button>
+    <button id="settings" aria-label="Settings" title="Settings (?)" aria-haspopup="dialog" aria-controls="guide" aria-keyshortcuts="I /"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
     <button id="openingCompare" aria-label="Compare with the game" title="Compare with the game (C)" aria-keyshortcuts="C" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-compare"/></svg><span>Compare</span></button>
   </div>
   <div id="paintingFrame">
@@ -90,9 +91,8 @@
 </main>
 <dialog id="guide" aria-labelledby="guideTitle">
 <form method="dialog" class="x"><button aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
-<h2 id="guideTitle">Country ride</h2>
+<h2 id="guideTitle">Settings</h2>
 <div class="rideOnly">
-<p>Follow the lane as far as you like. Pick a turn before the junction, or tap a marked branch on the road.</p>
 <div class="keys">
 <div><span>Choose a turn</span><b>← &nbsp; →</b></div>
 <div><span>Pedal &nbsp;/&nbsp; brake</span><b>Hold ↑ &nbsp; ↓</b></div>
@@ -126,19 +126,11 @@
   <form method="dialog" class="x"><button aria-label="Close ride details"><svg><use href="#i-close"/></svg></button></form>
   <h2 id="mapsTitle">About the ride</h2>
   <p class="artistCredit">This ride began with <a href="https://www.reddit.com/r/isometric/comments/1yk0wyl/lund_farm_in_norway/" target="_blank" rel="noopener noreferrer"><em>Lund Farm in Norway</em></a>, an illustration by <a href="https://www.reddit.com/user/etlund/" target="_blank" rel="noopener noreferrer">u/etlund</a> on Reddit's r/isometric.</p>
-  <div class="routes">
-    <button id="hybridRide" class="route">
-      <img src="hybrid.webp" width="780" height="470" alt="">
-      <span class="routeText"><strong>Ride from the painting</strong><span>77 km of roads and paths</span></span>
-      <svg aria-hidden="true"><use href="#i-play"/></svg>
-    </button>
-  </div>
   <p class="flightHint">Scroll or pinch out to see Norway. Drag to explore. Tap the bike to return.</p>
   <div class="mapLinks">
     <p><a href="https://www.google.com/maps/@60.10123,11.23698,254m/data=!3m1!1e3" target="_blank" rel="noopener noreferrer">View the farms on Google Maps</a> · Ullensaker, Norway</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL).</p>
     <p class="licenseNote">Country Ride is a non-commercial project. Its original code is <a href="LICENSE.txt" target="_blank" rel="noopener">MIT licensed</a>. The illustration belongs to u/etlund. Map data, imagery and fonts have separate licenses.</p>
-    <p id="ridePrivacy" hidden><strong>Ride analytics.</strong> This game uses PostHog to measure time, controls used, roads ridden, performance, device type and referral source. Each visit gets a temporary ID. Your saved ride stays on this device. We don't record your screen.</p>
     <details id="sources"><summary>Map sources and other licenses</summary>
     <p>Roads, fields and building footprints © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. The <a href="ullensaker.js" download>survey data</a> and <a href="hybrid-data.js" download>illustrated adaptation</a> are available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License 1.0</a>.</p>
     <p>Meta and World Resources Institute (WRI), <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">High Resolution Canopy Height Maps, v2</a> (2026). Source imagery © 2016 Vantor. Accessed 13 December 2026. Height estimates converted to <a href="canopy.png" download>4 m samples</a> for illustrated trees under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
@@ -154,7 +146,7 @@
   <div class="mapLegend"><span id="loopLength">7.16 km loop</span><span id="atlasStreet">You</span></div>
   <canvas id="atlas" width="1152" height="1152" aria-label="Map around the farms in Ullensaker. Select a road to ride from there."></canvas>
   <div id="atlasHint" role="status">Tap a road to ride from there.</div>
-  <div class="modalActions"><button id="switchMap"><svg aria-hidden="true"><use href="#i-map"/></svg>About</button>
+  <div class="modalActions"><button id="switchMap"><svg aria-hidden="true"><use href="#i-info"/></svg>About</button>
     <button id="restartLoop" class="primary">Restart loop</button>
   </div>
   <a class="atlasCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -216,6 +208,6 @@
 <script defer src="lanes.js"></script><script defer src="daylight.js"></script><script defer src="paint.js"></script><script defer src="world.js"></script><script defer src="houses.js"></script><script defer src="rider.js"></script><script defer src="homesteads.js"></script><script defer src="lund.js"></script>
 <script defer src="ullensaker.js"></script><script defer src="routes.js"></script><script defer src="buildings.js"></script><script defer src="valley.js"></script><script defer src="atlas.js"></script>
 <script defer src="hybrid-data.js"></script><script defer src="hybrid-fields.js"></script><script defer src="hybrid-farms.js"></script><script defer src="old-hybrid.js"></script><script defer src="illustration.js"></script>
-<script defer src="lighting-ui.js"></script><script defer src="compare.js"></script><script defer src="opening.js"></script><script defer src="wash.js"></script><script defer src="flight.js"></script><script defer src="horizon.js"></script><script defer src="ride.js"></script>
-<script defer src="posthog-config.js"></script><script defer src="analytics.js?v=24"></script>
+<script defer src="lighting-ui.js"></script><script defer src="compare.js"></script><script defer src="opening.js"></script><script defer src="wash.js"></script><script defer src="flight.js"></script><script defer src="horizon.js"></script><script defer src="ride.js?v=25"></script>
+<script defer src="posthog-config.js"></script><script defer src="analytics.js?v=26"></script>
 </body></html>
