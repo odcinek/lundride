@@ -79,6 +79,7 @@ function setupStudy(){
     // The painting stays true to the original. Reveal the game when the
     // drawing covers it completely, and preserve other mixes and zooms.
     if(!paired&&+range.value===100)updateMix(50);
+    if(commit)globalThis.lundStats?.lightChoice(minute);
     setStudyTime(minute,commit);
   }
   makePresets($('studyMoments'),minute=>{
@@ -118,6 +119,7 @@ function setupStudy(){
     $('originalOnly').classList.toggle('active',mix===100);
   }
   function mode(flag,sideBySide=false){
+    if(study.open)globalThis.lundStats?.event('lund_comparison_mode',{mode:sideBySide?'pair':flag?'split':'overlay'});
     split=flag;paired=sideBySide;
     spreadView.classList.toggle('paired',paired);
     if(paired&&!second.src)second.src=ref.src;

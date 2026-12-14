@@ -85,13 +85,19 @@ function refresh(){
  $('fly').hidden=$('flightKeys').hidden=!mappedRide();
  zoomButtons();
 }
-function play(){paused=!paused;if(paused){speed=0;up=down=false}refresh();saveRide()}
+function play(){
+ globalThis.lundStats?.transition();
+ paused=!paused;
+ globalThis.lundStats?.event(paused?'lund_paused':'lund_resumed');
+ if(paused){speed=0;up=down=false}
+ refresh();saveRide();
+}
 function clearKeys(){up=down=false}
 function choose(s){
  let d=(rider.signal===s?0:s);rider.choose(d);refresh();
  if(d&&(mappedRide()?!rider.options.some(o=>o.rel===d):!exits(rider.road.nx,rider.road.ny,(rider.road.d+d+4)%4)))toast('Turning at the next available lane');
 }
-function uturn(){rider.reverse();refresh();toast('Heading back',1050)}
+function uturn(){globalThis.lundStats?.event('lund_turn_around');rider.reverse();refresh();toast('Heading back',1050)}
 function speedChange(n){cruise=clamp(n,2,maxCruise);refresh()}
 function zoomButtons(){
  $('minus').disabled=zoom<=zoomFloor()*1.00001;
@@ -197,6 +203,7 @@ function startLoop(seed){
  if(mapsDialog.open)mapsDialog.close();
  if(atlasDialog.open)atlasDialog.close();
  if(atPainting)rememberPrevious(savedRide);
+ globalThis.lundStats?.beginRide('restart');
  changeRoute(seed);
 }
 $('maps').onclick=$('switchMap').onclick=openMaps;
@@ -212,6 +219,7 @@ $('atlas').onclick=e=>{
  const snap=atlasSnap($('atlas'),e.clientX,e.clientY);
  if(!snap){$('atlasHint').textContent='Try closer to a red or cream road.';return}
  const state=routeState();
+ globalThis.lundStats?.event('lund_map_jump',{edge_id:snap.d});
  state.ride={seed:worldSeed,...snap,m:rider.meters};state.zoom=1;
  state.paused=false;
  atlasDialog.close();
@@ -219,7 +227,10 @@ $('atlas').onclick=e=>{
 };
 function returnHome(){showPainting()}
 $('home').onclick=$('startOver').onclick=returnHome;
-$('previous').onclick=()=>{if(previousRide)changeRoute(previousRide.ride.seed,previousRide)};
+$('previous').onclick=()=>{if(previousRide){
+ globalThis.lundStats?.beginRide('previous');
+ changeRoute(previousRide.ride.seed,previousRide);
+}};
 function toScreen(o){
  const k=mappedRide()&&!atPainting&&!leavingPainting?slope(scale):K;
  return {x:W*.5+(o.x-cam.x)*scale,y:H*.5+(o.y-cam.y)*scale*k};
@@ -345,6 +356,7 @@ function animate(now){
  if(!H||rideBlocked()||(atPainting&&!coverDirty)){lastTick=0;return}
  coverDirty=false;
  let dt=Math.max(0,Math.min(.25,(now-(lastTick||now))/1000));lastTick=now;
+ let moved=0;
  if(!paused){
   if(!holdTime&&!scrubbing&&!leavingPainting){
    hour=solarTime(hour+dt*24/daySeconds);
@@ -354,7 +366,11 @@ function animate(now){
   if(!leavingPainting&&rider.onTurn&&abs(rider.curve)>.12)desired=Math.min(desired,6.3);
   speed+=clamp(desired-speed,-(down?9:3.4)*dt,(up?4.4:3.1)*dt);
   let dx=dt*speed,oldSignal=rider.signal;
-  rider.tick(dx);if(oldSignal!==rider.signal)refresh();
+  rider.tick(dx);moved=dx;
+  if(oldSignal!==rider.signal){
+   if(oldSignal&&!rider.signal)globalThis.lundStats?.turn(oldSignal);
+   refresh();
+  }
   if(!down)phase+=dx*1.18;
   clock+=dt;if(clock>birdStart&&!reduce&&light.night<.8)newBirds();
  }
@@ -390,6 +406,7 @@ function animate(now){
  if(now-lastUpdate>90){tickHUD();lastUpdate=now;
   if(!paused&&!drag&&!leavingPainting&&zoom===z&&(!mappedRide()||z>=.72&&!flight.free))warmAhead(cam.x,cam.y,canvas.width,canvas.height,scale*dpr,cam.ax,cam.ay)
  }
+ if(!atPainting&&globalThis.lundStats)globalThis.lundStats.frame(now,dt,moved,rider.road.d,z,z<=zoomFloor()*1.05);
  if(now-lastSave>3500){saveRide();lastSave=now}
 }
 $('go').onclick=play;$('left').onclick=()=>choose(-1);$('right').onclick=()=>choose(1);

@@ -142,6 +142,8 @@ function offerResume(){
 }
 function showPainting(seed=HYBRID){
   if((atPainting&&seed===worldSeed)||!started)return;
+  globalThis.lundStats?.checkpoint('start_over');
+  globalThis.lundStats?.event('lund_start_over');
   saveRide();
   if(!timePanel.hidden)showTime(false);
   if(bare)toggleBare();
@@ -152,6 +154,7 @@ function showPainting(seed=HYBRID){
   birdStart=5;swifts=[];markers=[];
   hour=openingHour;light=lightAt(hour);
   atPainting=true;leavingPainting=false;coverDirty=true;
+  globalThis.lundStats?.painting();
   opening.hidden=false;opening.inert=false;controls.inert=true;
   stage.classList.add('at-rest');stage.classList.remove('departing');
   opening.classList.remove('ready');
@@ -163,6 +166,7 @@ function startFromPainting(){
   if(!started){pendingStart=startFromPainting;return}
   if(!atPainting||study.open||guide.open)return;
   rememberPrevious(savedRide);
+  globalThis.lundStats?.beginRide('new');
   atPainting=false;leavingPainting=true;
   opening.inert=true;
   stage.classList.remove('at-rest');stage.classList.add('departing');
@@ -176,6 +180,7 @@ function continueSavedRide(){
   if(!started){pendingStart=continueSavedRide;return}
   if(!atPainting||!savedRide||study.open)return;
   const state=savedRide;
+  globalThis.lundStats?.beginRide('resume');
   changeRoute(state.ride.seed,state);
 }
 function openingKeys(e){

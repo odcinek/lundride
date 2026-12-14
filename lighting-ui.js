@@ -53,6 +53,7 @@ function adjacentLight(h,step) {
 
 function cycleLight(step=1) {
   const preset=adjacentLight(hour,step);
+  globalThis.lundStats?.lightChoice(preset.at);
   setTime(preset.at/60);
   if(!bare && timePanel.hidden && matchMedia('(max-width:640px)').matches) {
     toast(preset.name+' · '+clockFace(hour),1100);
@@ -73,7 +74,7 @@ function makePresets(container,pickMinute) {
 }
 
 function setupLighting() {
-  makePresets($('moments'),minute=>setTime(minute/60));
+  makePresets($('moments'),minute=>{globalThis.lundStats?.lightChoice(minute);setTime(minute/60)});
   $('nextLight').onclick=()=>cycleLight();
   timeButton.onclick=()=>showTime(timePanel.hidden);
   hourSlider.oninput=()=>setTime(+hourSlider.value/60);
