@@ -2,21 +2,65 @@
 // All locations are in the illustrated survey's ground metres. Paint only
 // nearby details over the cached scenery, using the same lens as the rider.
 const valleyLife=(()=>{
-  // Each field has room beyond both ends of the rows for a half-circle.
-  // x, y, bearing, length, passes, speed, metres already cut
+  const radius=3.5, width=radius*2, turn=radius*PI;
+  // Parcel in hybridData.fields, bearing, metres/second, passes already
+  // worked. A fractional pass puts the mower partway down the next row.
   const fields=[
-    [151,-30,.32,136,9,2.65,7],
-    [526,150,.20,82,6,2.1,109],
-    [1270,155,1.88,87,9,2.42,57],
-    [-556,1303,.204,120,12,2.16,161],
-    [-601,251,-.265,104,8,2.35,30]
-  ];
+    [912,-.53,2.65,4.21],
+    [934,.585,2.1,5.64],
+    [758,1.955,2.42,3.37],
+    [365,.204,2.16,7.58],
+    [438,PI-.265,2.35,6.42]
+  ].map(planField);
+
+  // Work in the tractor's frame. Survey the parcel only once; even on
+  // sloping field margins the mower and its trail share the same route.
+  function planField([id,angle,rate,passes]){
+    const points=realPoints(hybridData.fields[id][2][0]);
+    const [west,north,east,south]=pathBounds(points);
+    const x=(west+east)/2,y=(north+south)/2;
+    const u=cos(angle),v=sin(angle);
+    const border=points.map(p=>({x:(p.x-x)*u+(p.y-y)*v,y:(p.y-y)*u-(p.x-x)*v}));
+    const [left,top,right,bottom]=pathBounds(border);
+    const shape=pen(border,true);
+    function span(t){
+      let lo=right,hi=left;
+      for(let i=0,j=border.length-1;i<border.length;j=i++){
+        const p=border[j],q=border[i];
+        if((p.y>t)===(q.y>t))continue;
+        const cross=mix(p.x,q.x,(t-p.y)/(q.y-p.y));
+        lo=Math.min(lo,cross);hi=Math.max(hi,cross);
+      }
+      return [lo,hi];
+    }
+    const rows=[];
+    for(let t=top+width+radius;t<=bottom-width-radius;t+=width){
+      // Leave a cut headland for the turn and the sweep of the implement.
+      const edges=[span(t-radius),span(t),span(t+radius)];
+      const lo=Math.max(...edges.map(e=>e[0]))+9;
+      const hi=Math.min(...edges.map(e=>e[1]))-9;
+      if(hi-lo>12)rows.push({lo,hi,t});
+    }
+    // Share the turn centre between consecutive passes. The arc exits
+    // exactly on the return line, including at a narrowing end of a field.
+    let distance=0,offset=0;
+    for(const [i,row] of rows.entries()){
+      const dir=i%2?-1:1,next=rows[i+1]??row;
+      const start=i?rows[i-1].end:row.lo;
+      const end=dir>0?Math.min(row.hi,next.hi):Math.max(row.lo,next.lo);
+      const length=dir*(end-start);
+      Object.assign(row,{start,end,length,dir,distance});
+      if(i===Math.floor(passes))offset=distance+length*(passes-i);
+      distance+=length+turn;
+    }
+    return {x,y,angle,rate,offset,rows,shape,left,top,right,bottom,
+      reach:Math.max(east-west,south-north)/2+10};
+  }
   // Edge, start and end along the lane. Each dog stays in its own yard.
   const yards=[[2,9,94],[76,104,171],[518,292,365]];
   const pastures=[[362,65,7],[563,109,5],[1167,348,6],[-44,1222,9],[-980,565,5]];
   const ponds=[lundPoint(244,524),lundPoint(464,631)];
   let time=0,work=0,dogs=[],stacks,lanes,underpasses;
-  const radius=3.5, width=radius*2, turn=radius*PI;
 
   function restore(state){
     time=state?.time??0;
@@ -231,34 +275,57 @@ const valleyLife=(()=>{
     }
   }
 
-  function harvest(c,[x,y,a,length,count,rate,offset],green){
-    const leg=length+turn;
-    const metres=Math.min(offset+rate*work,leg*count-turn);
-    const row=Math.floor(metres/leg),u=metres-row*leg,dir=row%2?-1:1;
+  function windrow(j,cut){
+    const path=new Path2D();
+    for(let k=0;k<=Math.ceil(cut/2);k++){
+      const at=Math.min(k*2,cut);
+      path.lineTo(at,.3*sin(at*.144+j)+.11*sin(at*.49+1.9*j));
+    }
+    return path;
+  }
+
+  function harvest(c,field,green){
+    const {x,y,angle,rate,offset,rows,shape,left,top,right,bottom}=field;
+    const last=rows.at(-1);
+    const finish=last.distance+last.length;
+    const metres=Math.min(offset+rate*work,finish);
+    let index=0;
+    while(index+1<rows.length&&rows[index+1].distance<=metres)index++;
+    const active=rows[index];
+    const {dir,start,t,length}=active;
+    const u=metres===finish?length:metres-active.distance;
+    // The bar trails the cab by 3.76 m. Pre-existing tracks and new ones
+    // meet at that exact point, even on a restored or westbound pass.
+    const cutTo=start+dir*clamp(u-3.76,0,length);
     c.save();c.translate(x,y*K);
-    // Straw lies on the ground plane. A cut row is a translucent wash,
-    // two tyre tracks and a broken line of hay; the paper still shows.
-    c.save();c.scale(1,K);c.rotate(a);
-    for(let j=0;j<=row;j++){
-      const cut=j<row?length:clamp(u-3.76,0,length);
-      const corner=j<row?PI:Math.max(0,(u-length)/radius);
-      c.save();
-      c.translate(j%2?length:0,j*width);if(j%2)c.scale(-1,1);
-      c.save();c.globalAlpha*=.27;
-      c.fillStyle=pigment(j%2?'#ae702d':'#aa6528');c.fillRect(0,-width/2,cut,width);
-      c.restore();
-      // Thin tyre marks follow the turn. Lift the mower for that part.
-      for(const t of [-1.3,1.3]){
-        c.beginPath();c.moveTo(0,t);c.lineTo(j<row?length:Math.min(u,length),t);
-        if(corner)c.arc(length,radius,radius-t,-PI/2,corner-PI/2);
+    c.save();c.scale(1,K);c.rotate(angle);
+    c.clip(shape);
+    // Carry the stubble all the way back to the irregular field edge.
+    // A thin perimeter pass gives the driver room to turn at either end.
+    const swath=new Path2D();
+    swath.rect(left,top,right-left,t-radius-top);
+    const from=dir>0?left:cutTo,to=dir>0?cutTo:right;
+    swath.rect(from,t-radius,to-from,width);
+    if(metres===finish)swath.rect(left,t-radius,right-left,bottom-t+radius);
+    c.save();c.globalAlpha*=.25;
+    paint(c,swath,pigment('#aa6528'));
+    c.lineJoin='round';ink(c,shape,pigment('#ad7434'),width*1.8);
+    c.restore();
+    ink(c,shape,'#52340e48',.7);
+    for(const [j,row] of rows.entries()){
+      const done=row!==active;
+      const corner=done?PI:Math.max(0,(u-length)/radius);
+      c.save();c.translate(row.start,row.t);c.scale(row.dir,1);
+      // Tyre tracks bend into the next pass; the hay stops during turns.
+      for(const side of [-1.3,1.3]){
+        c.beginPath();c.moveTo(0,side);c.lineTo(done?row.length:Math.min(u,length),side);
+        if(corner)c.arc(row.length,radius,radius-side,-PI/2,corner-PI/2);
         c.strokeStyle='#44280e39';c.lineWidth=.32;c.stroke();
       }
+      const cut=done?row.length:abs(cutTo-start);
       if(cut>0){
-        const path=new Path2D();
-        for(let k=0;k<Math.ceil(cut/2)+1;k++){
-          const at=Math.min(k*2,cut);
-          path.lineTo(at,.3*sin(at*.144+j)+.11*sin(at*.49+1.9*j));
-        }
+        // Only the current windrow grows. Reuse the finished paths.
+        const path=done?(row.hay??=windrow(j,cut)):windrow(j,cut);
         c.lineCap='round';
         ink(c,path,'#76461165',1.08);
         c.globalAlpha*=.72;
@@ -266,16 +333,15 @@ const valleyLife=(()=>{
         ink(c,path,pigment('#f7d384'),.68);
       }
       c.restore();
+      if(!done)break;
     }
     c.restore();
-    // The cab follows the tangent through each headland instead of
-    // teleporting across the field or reversing through the mower.
     const arc=Math.max(0,(u-length)/radius);
-    const alongRow=(dir>0?0:length)+dir*(Math.min(u,length)+radius*sin(arc));
-    const across=row*width+radius*(1-cos(arc));
-    c.translate(alongRow*cos(a)-across*sin(a),(alongRow*sin(a)+across*cos(a))*K);
+    const alongRow=start+dir*(Math.min(u,length)+radius*sin(arc));
+    const across=t+radius*(1-cos(arc));
+    c.translate(alongRow*cos(angle)-across*sin(angle),(alongRow*sin(angle)+across*cos(angle))*K);
     c.scale(1.23,1.23);
-    tractor(c,a+(dir>0?arc:PI-arc),metres,
+    tractor(c,angle+(dir>0?arc:PI-arc),metres,
       u<length&&light.hour>5.8&&light.hour<19.45&&!reduce,green);
     c.restore();
   }
@@ -440,7 +506,7 @@ const valleyLife=(()=>{
     c.scale(scale,scale);
     c.translate(-cam.x,-cam.y*K);
     for(const [i,f] of fields.entries()){
-      if(visible(f[0],f[1],f[3]+f[4]*width))harvest(c,f,i%2);
+      if(visible(f.x,f.y,f.reach))harvest(c,f,i%2);
     }
     for(const [x,y,n] of pastures)if(visible(x,y,29))pasture(c,x,y,n,rider.pos);
     for(const [i,dog] of dogs.entries()){
