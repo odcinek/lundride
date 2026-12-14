@@ -145,14 +145,14 @@ function showPainting(seed=HYBRID){
   globalThis.lundStats?.checkpoint('start_over');
   globalThis.lundStats?.event('lund_start_over');
   saveRide();
-  if(!timePanel.hidden)showTime(false);
+  closePickers();
   if(bare)toggleBare();
   guide.close();touchPoints.clear();drag=false;clearKeys();
   if(worldSeed!==seed)dropWorld();
-  worldSeed=seed;flight.reset();horizon.prepare();viewStamp=null;rider=newRide();cam=null;
+  worldSeed=seed;flight.reset();horizon.prepare();landscape.reset();climate.restore();rider=newRide();cam=null;
   clock=phase=speed=openingT=0;zoom=z=1;offset={x:0,y:0};paused=true;
   birdStart=5;swifts=[];markers=[];
-  hour=openingHour;light=lightAt(hour);
+  hour=openingHour;light=climate.sky();
   atPainting=true;leavingPainting=false;coverDirty=true;
   globalThis.lundStats?.painting();
   opening.hidden=false;opening.inert=false;controls.inert=true;

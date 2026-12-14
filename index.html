@@ -6,13 +6,17 @@
 <meta name="description" content="Ride from the painting into the lanes and fields of Ullensaker, Norway.">
 <title>Country Ride</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=32">
 <link rel="preload" href="lund-original.jpg" as="image" fetchpriority="high">
 <link rel="preload" href="grove.webp" as="image"><link rel="preload" href="paper.webp" as="image">
 </head><body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 9h18M3 15h18"/></symbol>
 <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5" cy="16" r="3.8"/><circle cx="19" cy="16" r="3.8"/><path d="m5 16 4-8 4 8H5m8 0 4-9m-8 1h8m2 8L16 4h-3M7 5h4"/></symbol>
+<symbol id="i-sprig" viewBox="0 0 24 24"><path d="M12 21v-5C12 7 4 9 2 8c.4 5.2 4.4 8 10 8m0 0c0-7 5-13 10-13-.2 6.2-3 10-9.7 10.6M7 21h10"/></symbol>
+<symbol id="i-wheat" viewBox="0 0 24 24"><path d="M3 21 18 6M7 17q-5-2-3-7 4 2 3 7 4-1 7 3-5 2-7-3Zm5-5q-5-2-3-7 4 2 3 7 4-1 7 3-5 2-7-3Zm4-4q-1-5 5-6 0 6-5 6Z"/></symbol>
+<symbol id="i-leaf" viewBox="0 0 24 24"><path d="M3 21 15 9M6 18C-1 5 15 7 21 3c-1 7 0 20-15 15ZM10 14l.4-4M10 14l5-.4"/></symbol>
+<symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3m-6 16 3-3 3 3M3 10l4.7-.5L6 5m12 14-1.7-4.5L21 14M3 14l4.7.5L6 19M18 5l-1.7 4.5 4.3.5"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 1.7v2.2m0 16.2v2.2M1.7 12h2.2m16.2 0h2.2M4.7 4.7l1.55 1.55m11.5 11.5 1.55 1.55M4.7 19.3l1.55-1.55m11.5-11.5 1.55-1.55"/></symbol>
 <symbol id="i-twilight" viewBox="0 0 24 24"><path d="M2 16.5h20M6.5 20h11M6.1 16.5a6 6 0 1 1 11.8 0M12 2v3M2.2 7l2.3 2m15 0 2.3-2"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.9 14.4A9.2 9.2 0 0 1 9.6 3.1a9.2 9.2 0 1 0 11.3 11.3Z"/><path d="M17 3v5m-2.5-2.5h5"/></symbol>
@@ -45,6 +49,7 @@
 <button id="nextLight" aria-label="Next lighting preset" title="Next lighting preset (L)" aria-keyshortcuts="L Shift+L"><svg aria-hidden="true"><use href="#i-sun"/></svg><span id="lightName">Day</span></button>
 <button id="sky" aria-controls="timePanel" aria-expanded="false" title="Time of day (T)" aria-label="Time of day" aria-keyshortcuts="T"><span id="rideClock">15:55</span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
 </div>
+<button id="season" aria-controls="seasonPanel" aria-expanded="false" aria-label="Season and weather" title="Season and weather"><svg aria-hidden="true"><use href="#i-wheat"/></svg><span id="seasonName">Summer</span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
 <button id="rideAbout" title="About" aria-label="About" aria-haspopup="dialog" aria-controls="mapsDialog"><svg aria-hidden="true"><use href="#i-info"/></svg><span>About</span></button>
 <button id="menu" title="Settings (?)" aria-label="Settings" aria-haspopup="dialog" aria-controls="guide" aria-keyshortcuts="I /"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
 </nav>
@@ -53,6 +58,15 @@
 <input id="hour" class="skyRange" type="range" min="0" max="1439" step="1" value="990">
 <div id="moments" class="moments" role="group" aria-label="Lighting presets"></div>
 <div class="clockRow cycle"><span>12 min per day</span><button id="holdTime" role="switch" aria-checked="false">Hold time<span></span></button></div>
+</section>
+<section id="seasonPanel" class="clockPanel" hidden aria-label="Season and weather">
+<div class="seasonHeading">Season</div>
+<div id="seasons" class="seasonChoices" role="group" aria-label="Season"></div>
+<div class="seasonHeading">Weather</div>
+<div class="weatherChoices" role="group" aria-label="Weather">
+<button data-weather="auto">Auto</button><button data-weather="clear">Clear</button><button data-weather="wet">Rain</button>
+</div>
+<div class="clockRow cycle"><span>12 min per season</span><button id="holdSeason" role="switch" aria-checked="false">Hold season<span></span></button></div>
 </section>
 </header>
 <div id="bottom">
@@ -162,6 +176,7 @@
       <section id="studyTimePanel" class="clockPanel" hidden aria-label="Comparison lighting">
         <div class="clockRow"><label for="studyHour">Time of day</label><output id="studyTimeLabel" for="studyHour" aria-live="off">15:55</output></div>
         <input id="studyHour" class="skyRange" type="range" min="0" max="1439" step="1" value="955">
+        <div id="studySeasons" class="seasonChoices" role="group" aria-label="Comparison season"></div>
         <div id="studyMoments" class="moments" role="group" aria-label="Lighting presets"></div>
       </section>
     </div>
@@ -205,9 +220,9 @@
 <img id="photo" alt="Your bicycle ride through the countryside">
 <div class="modalActions"><button id="backPhoto">Back to ride</button><a id="save" class="primary" download="Ride.png">Save picture</a></div>
 </dialog>
-<script defer src="lanes.js"></script><script defer src="daylight.js"></script><script defer src="paint.js"></script><script defer src="world.js?v=29"></script><script defer src="houses.js?v=29"></script><script defer src="rider.js"></script><script defer src="homesteads.js?v=29"></script><script defer src="lund.js"></script>
+<script defer src="lanes.js"></script><script defer src="daylight.js?v=32"></script><script defer src="seasons.js?v=32"></script><script defer src="paint.js?v=32"></script><script defer src="world.js?v=32"></script><script defer src="houses.js?v=32"></script><script defer src="rider.js"></script><script defer src="homesteads.js?v=29"></script><script defer src="lund.js?v=32"></script>
 <script defer src="ullensaker.js"></script><script defer src="routes.js"></script><script defer src="buildings.js"></script><script defer src="valley.js"></script><script defer src="atlas.js"></script>
-<script defer src="hybrid-data.js"></script><script defer src="hybrid-fields.js"></script><script defer src="hybrid-farms.js?v=29"></script><script defer src="old-hybrid.js"></script><script defer src="illustration.js"></script>
-<script defer src="lighting-ui.js"></script><script defer src="compare.js"></script><script defer src="opening.js?v=29"></script><script defer src="wash.js"></script><script defer src="flight.js?v=28"></script><script defer src="horizon.js?v=28"></script><script defer src="life.js?v=31"></script><script defer src="ride.js?v=29"></script>
-<script defer src="posthog-config.js"></script><script defer src="analytics.js?v=31"></script>
+<script defer src="hybrid-data.js"></script><script defer src="hybrid-fields.js?v=32"></script><script defer src="hybrid-farms.js?v=29"></script><script defer src="old-hybrid.js"></script><script defer src="illustration.js?v=32"></script>
+<script defer src="weather.js?v=32"></script><script defer src="lighting-ui.js?v=32"></script><script defer src="compare.js?v=32"></script><script defer src="opening.js?v=32"></script><script defer src="wash.js"></script><script defer src="flight.js?v=28"></script><script defer src="horizon.js?v=32"></script><script defer src="life.js?v=32"></script><script defer src="ride.js?v=32"></script>
+<script defer src="posthog-config.js"></script><script defer src="analytics.js?v=32"></script>
 </body></html>

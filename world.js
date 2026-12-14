@@ -556,7 +556,7 @@ const cacheLimit=()=>Math.min(51,Math.floor(63500000/(tileSize*tileSize*raster*r
 function boundsHit(b,x,y,p=0){return b[0]<=x+tileSize+p&&b[1]<=y+tileSize+p&&b[2]>=x-p&&b[3]>=y-p}
 // Compare may draw the original farm while a generated ride is paused.
 // Keep both landscapes in the existing bounded caches when scrubbing time.
-function worldKey(i,j){return worldSeed+':'+i+','+j}
+function worldKey(i,j){return artSeason+worldSeed+':'+i+','+j}
 function cell(i,j){
  let key=worldKey(i,j),o=scenes.get(key);
  if(!o){o=district(i,j);if(scenes.size>=36)scenes.delete(scenes.keys().next().value)}
@@ -575,9 +575,12 @@ function buildTile(i,j,old){
  c.restore();
  c.lineCap='round';c.lineJoin='round';
  let {u,v}=inverse(x+tileSize/2,y+tileSize/2);
- let a=Math.floor(u/181),b=Math.floor(v/176),roads=[],bridges=[],details=[];
+ let a=Math.floor(u/181),b=Math.floor(v/176),roads=[],bridges=[],details=[],ice=[];
  function collect(data){
-  for(let task of data.land)if(boundsHit(task.bounds,x,y))task.draw(c,x,y);
+  for(let task of data.land)if(boundsHit(task.bounds,x,y)){
+   task.draw(c,x,y);
+   if(artSeason==='winter'&&task.frozen)ice.push(task);
+  }
   for(let task of data.lanes)if(boundsHit(task.bounds,x,y))roads.push(task);
   for(let task of data.bridges)if(boundsHit(task.bounds,x,y))bridges.push(task);
   for(let task of data.detail)if(boundsHit(task.bounds,x,y))details.push(task);
@@ -600,8 +603,14 @@ function buildTile(i,j,old){
    for(let p of sticks)ink(c,p,main?'#8d45187d':'#90400d72',main?.18:.125);
    c.setLineDash([]);
  }
- for(let task of bridges)task.draw(c);
- for(let task of details)task.draw(c);
+ if(artSeason==='winter'){
+  // Lay the ice below roads, preserve the order at bridges and overpasses.
+  winterTile(c,x,y,roads,ice);
+  for(const task of bridges)(task.frozen??task.draw)(c);
+ }else{
+  for(let task of bridges)task.draw(c);
+  for(let task of details)task.draw(c);
+ }
  return t
 }
 function getTile(i,j){
@@ -675,6 +684,7 @@ function windows(c,objects,index,light,s) {
  c.drawImage(glowLayer,p.x-r,p.y-r/K,2*r,2*r/K);
 }
 function drawCountry(c,w,h,x,y,s,light=lightAt(16)) {
+ artSeason=light.season||'summer';
  const objects=visibleObjects(w,h,x,y,s);
  c.save();c.setTransform(1,0,0,1,0,0);
  paintGround(c,w,h,x,y,s);
@@ -684,16 +694,28 @@ function drawCountry(c,w,h,x,y,s,light=lightAt(16)) {
  c.fillStyle='rgba(10,15,12,.65)';
  for(const p of objects){
   if(p.kind)building(c,p,'shadow',light);
-  else treeShadow(c,p,light);
+  else if(artSeason==='winter'&&p.k<14){
+   winterShadow(c,p,light);
+  }else treeShadow(c,p,light);
  }
  c.globalAlpha=1;
+ if(artSeason==='autumn'&&paintedStart()&&abs(x)<380&&abs(y)<380){
+  for(const [u,v] of hay){
+   disc(c,u+light.dx*1.36,v+light.dy*2,2.3,1.35,'#34231a72',.19);
+   hayBale(c,u,v);
+  }
+ }
  const homes=[];
  for(let i=0;i<objects.length;i++){
   const p=objects[i];
   if(p.kind){
    building(c,p,'body',light.face);
+   if(artSeason==='winter')bankSnow(c,p,light.pack);
    if(light.lamp>0 && (p.kind==='house'||p.kind==='cottage'))homes.push(i);
-  }else plant(c,p);
+  }else{
+   plant(c,p);
+   if(artSeason==='winter'&&p.k<14)bankSnow(c,p,light.pack);
+  }
  }
  c.save();c.setTransform(1,0,0,1,0,0);
  c.globalCompositeOperation='overlay';c.globalAlpha=.86;
@@ -702,6 +724,10 @@ function drawCountry(c,w,h,x,y,s,light=lightAt(16)) {
  tone(c,w,h,light);
  for(const i of homes)windows(c,objects,i,light,s);
  c.restore();
+ // Deliver leaf locations together with the very frame they belong to.
+ // This avoids rebuilding the survey on the page just to animate petals.
+ if(artSeason==='spring'||artSeason==='autumn')
+  return objects.filter(p=>!p.kind&&p.k<14&&abs(p.x-x)<w/(2*s)+20&&abs(p.y-y)<h/(2*s*K)+20);
 }
 
 // Keep one painting on screen and at most one in flight. At riding speed
@@ -715,11 +741,11 @@ const landscape={
    const timeout=setTimeout(()=>this.stop(),15000);
    this.started=()=>{clearTimeout(timeout);resolve()};
    try{
-    this.worker=new Worker('landscape-worker.js?v=29');
+    this.worker=new Worker('landscape-worker.js?v=32');
     this.worker.onerror=this.worker.onmessageerror=()=>this.stop();
     this.worker.onmessage=({data})=>{
      if(!data.image){this.stop();return}
-     this.latest?.image.close();
+     this.latest?.image.close?.();
      this.latest=data;
      this.busy=false;
      this.started();
@@ -730,98 +756,120 @@ const landscape={
  },
  stop(){
   this.worker?.terminate();this.worker=null;
-  this.latest?.image.close();this.latest=null;
-  this.bitmap?.image.close();this.bitmap=null;
+  this.reset();
   this.busy=false;this.started();
  },
- request(w,h,x,y,s,coverage,light,init){
-  if(this.busy||!this.worker)return;
-  // Keep the cache aligned to the terrain's pixel grid between swaps.
-  const pad=clamp(Math.ceil(s*29),176,512);
-  const mx=Math.ceil(w*(coverage-1)/2)+pad,my=Math.ceil(h*(coverage-1)/2)+Math.ceil(pad*K);
-  const frame={w,h,s,mx,my,x:Math.round(x*s)/s,y:Math.round(y*s*K)/(s*K),hour:light.hour,seed:worldSeed};
-  this.busy=true;
-  this.worker.postMessage({frame,init});
+ // The old and new paintings both have world coordinates. During a season
+ // change reproject both through today's lens, then draw the rider once.
+ previous:null,blend:1,generation:0,
+ retire(){
+  this.previous?.image.close?.();
+  this.previous=null;this.blend=1;
  },
- // Only accept results that still cover the camera. Old zooms, jumps
- // across the atlas and time changes must never flash a stale painting.
+ reset(){
+  this.generation++;this.retire();
+  this.latest?.image.close?.();this.latest=null;
+  this.bitmap?.image.close?.();this.bitmap=null;
+  this.reveal=undefined;
+ },
+ accept(next,canBlend){
+  const old=this.bitmap;
+  if(canBlend&&old&&!reduce&&old.frame.season!==next.frame.season){
+   this.retire();this.previous=old;
+   this.fadeStart=performance.now();this.blend=0;
+  }else if(old?.image!==next.image)old?.image.close?.();
+  this.bitmap=next;
+ },
+ request(w,h,x,y,s,coverage,light,init){
+  if(this.busy)return;
+  const pad=this.worker?clamp(Math.ceil(s*36),176,528):112;
+  const mx=Math.ceil(w*(coverage-1)/2)+pad,my=Math.ceil(h*(coverage-1)/2)+Math.ceil(pad*K);
+  const frame={w,h,s,mx,my,x:Math.round(x*s)/s,y:Math.round(y*s*K)/(s*K),hour:light.hour,
+    seed:worldSeed,season:light.season,light,generation:this.generation};
+  if(this.worker){
+   this.busy=true;
+   this.worker.postMessage({frame,init});
+   return;
+  }
+  const width=w+2*mx,height=h+2*my;
+  const old=this.bitmap;
+  const reuse=old&&old.frame.season===frame.season&&old.image.width===width&&old.image.height===height;
+  const image=reuse?old.image:surface(width,height);
+  frame.leaves=drawCountry(image.getContext('2d',{alpha:false}),width,height,frame.x,frame.y,s,light);
+  this.latest={frame,image};
+ },
  draw(c,w,h,x,y,s,coverage,light,moving,preview){
   const elapsed=f=>Math.min(abs(f.hour-light.hour),24-abs(f.hour-light.hour));
-  // Spare pixels around the view, in the cached image's coordinates.
   const margin=f=>!f||f.seed!==worldSeed?-1:Math.min(
    f.mx+f.w/2-abs(x-f.x)*f.s-w*coverage*f.s/s/2,
    f.my+f.h/2-abs(y-f.y)*f.s*K-h*coverage*f.s/s/2);
   if(this.latest){
-   const {frame,image}=this.latest;
+   const next=this.latest,f=next.frame;
    this.latest=null;
-   if(margin(frame)>=1&&elapsed(frame)<.1&&(s===frame.s||margin(this.bitmap?.frame)<1)){
-    this.bitmap?.image.close();
-    this.bitmap={frame,image};
-   }else image.close();
+   if(f.generation===this.generation&&f.season===light.season&&margin(f)>=1&&
+      elapsed(f)<.12&&(s===f.s||margin(this.bitmap?.frame)<1)){
+    this.accept(next,margin(this.bitmap?.frame)>1);
+   }else next.image.close();
   }
-  // A change of light can wait for the new exposure. Keep scrolling the
-  // current image instead of blocking on a second copy of the terrain.
-  const f=this.worker?this.bitmap?.frame:viewStamp;
+  const f=this.bitmap?.frame;
   const spare=margin(f),usable=spare>=1;
-  // Intermediate pinch scales expire before the worker can draw them.
-  // Keep requesting ahead on rides, and recenter on long drags.
-  if(this.worker&&(!moving||!preview||s===f?.s)&&
-     (!usable||s!==f.s||f.w!==w||f.h!==h||elapsed(f)>=1/60-1e-8||
+  if((!moving||!preview||s===f?.s)&&
+     (!usable||s!==f.s||f.w!==w||f.h!==h||f.season!==light.season||
+      elapsed(f)>=1/60-1e-8||abs(f.light.wet-light.wet)>.012||abs(f.light.pack-light.pack)>.025||
       abs(x-f.x)*s>(f.mx-w*(coverage-1)/2)*.42||
       abs(y-f.y)*s*K>(f.my-h*(coverage-1)/2)*.42)){
    this.request(w,h,x,y,s,coverage,light);
+   if(!this.worker){
+    this.accept(this.latest,usable);this.latest=null;
+   }
   }
-  if(!usable&&!preview)return false;
+  if(!usable&&!preview&&this.worker){
+   // A saved ride can be thousands of metres from the opening picture.
+   // Cover the first frame synchronously rather than flashing the old farm.
+   const mx=Math.ceil(w*(coverage-1)/2),my=Math.ceil(h*(coverage-1)/2);
+   const width=w+2*mx,height=h+2*my;
+   if(!this.spare||this.spare.width!==width||this.spare.height!==height)this.spare=surface(width,height);
+   drawCountry(this.spare.getContext('2d'),width,height,x,y,s,light);
+   c.drawImage(this.spare,-mx,-my);this.retire();return;
+  }
+  this.spare=null;
+  const now=performance.now();
+  const room=margin(this.bitmap?.frame);
+  if(this.previous){
+   // Never reverse a fade if a drag or zoom changes the available border.
+   this.blend=Math.max(this.blend,progress(0,940,now-this.fadeStart),
+     1-progress(1,48,margin(this.previous.frame)),1-progress(1,48,room));
+   if(this.blend>=1)this.retire();
+  }
   if(preview){
-   // Blend to the registered map before the bitmap runs out of border.
-   // Fade high detail back in after the worker catches the camera.
-   const now=performance.now();
-   if(!usable)this.reveal=now;
-   const alpha=progress(1,56,spare)*progress(0,130,now-(this.reveal??-Infinity));
+   if(room<1)this.reveal=now;
+   const alpha=progress(1,56,room)*progress(0,130,now-(this.reveal??-Infinity));
    if(alpha<1){
     preview(c);
-    if(!alpha)return true;
+    if(!alpha)return;
     c.globalAlpha*=alpha;
    }
   }
-  const ratio=s/f.s;
-  const left=w/2+(f.x-x)*s-(f.w/2+f.mx)*ratio;
-  const top=h/2+(f.y-y)*s*K-(f.h/2+f.my)*ratio;
-  const img=this.worker?this.bitmap.image:viewCache;
-  // Crop in source coordinates before magnifying a cached view. Keep
-  // the overscan used by the opening when it draws at a smaller scale.
-  if(preview&&coverage===1&&ratio!==1)c.drawImage(img,-left/ratio,-top/ratio,w/ratio,h/ratio,0,0,w,h);
-  else c.drawImage(img,left,top,img.width*ratio,img.height*ratio);
-  return true;
+  const paintSheet=({frame,image})=>{
+   const ratio=s/frame.s;
+   const left=w/2+(frame.x-x)*s-(frame.w/2+frame.mx)*ratio;
+   const top=h/2+(frame.y-y)*s*K-(frame.h/2+frame.my)*ratio;
+   if(preview&&coverage===1&&ratio!==1)c.drawImage(image,-left/ratio,-top/ratio,w/ratio,h/ratio,0,0,w,h);
+   else c.drawImage(image,left,top,image.width*ratio,image.height*ratio);
+  };
+  if(this.previous){
+   const alpha=c.globalAlpha;
+   // Preserve total opacity when the overview is also visible.
+   const front=alpha*this.blend;
+   c.globalAlpha=alpha*(1-this.blend)/(1-front);
+   paintSheet(this.previous);
+   c.globalAlpha=front;paintSheet(this.bitmap);c.globalAlpha=alpha;
+  }else paintSheet(this.bitmap);
  }
 };
-
-// Recompose the painting once per game minute or at the edge of the
-// overscan. A pixel-aligned origin keeps roads still as shadows grow.
-let viewCache=null, viewStamp=null, waitingForPaint=false;
+let waitingForPaint=false;
 function paintWindow(c,w,h,x,y,s,moving,light,coverage=1,preview=null){
- coverage=Math.max(1,coverage);
- if(worldSeed===HYBRID&&(landscape.worker||moving&&preview)&&
-    landscape.draw(c,w,h,x,y,s,coverage,light,moving,preview))return;
- // Keep the opening's wider cache through the handoff to the normal camera.
- const extraX=Math.max(0,Math.ceil(w*(coverage-1)/2)),extraY=Math.max(0,Math.ceil(h*(coverage-1)/2));
- const mx=extraX+96,my=extraY+96;
- const outW=w+mx*2,outH=h+my*2;
- const shiftX=viewStamp?(x-viewStamp.x)*s:Infinity,shiftY=viewStamp?(y-viewStamp.y)*s*K:Infinity;
- if(!viewStamp||s!==viewStamp.s||viewStamp.w!==w||viewStamp.h!==h||
-    viewStamp.seed!==worldSeed||moving||
-    abs(shiftX)+extraX>viewStamp.mx-2||abs(shiftY)+extraY>viewStamp.my-2||
-    abs(viewStamp.hour-light.hour)>=1/60-1e-8){
-  if(moving){
-   drawCountry(c,w,h,x,y,s,light);
-   return;
-  }
-  if(!viewCache||viewCache.width!==outW||viewCache.height!==outH)viewCache=surface(outW,outH);
-  const px=Math.round(x*s)/s,py=Math.round(y*s*K)/(s*K);
-  drawCountry(viewCache.getContext('2d',{alpha:false}),outW,outH,px,py,s,light);
-  viewStamp={x:px,y:py,w,h,s,mx,my,seed:worldSeed,hour:light.hour};
- }
- c.drawImage(viewCache,(viewStamp.x-x)*s-viewStamp.mx,(viewStamp.y-y)*s*K-viewStamp.my);
+ landscape.draw(c,w,h,x,y,s,Math.max(1,coverage),light,moving,preview);
 }
 function warmAhead(x,y,w,h,s,dx,dy){
  if(waitingForPaint||landscape.worker)return;

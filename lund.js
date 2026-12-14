@@ -36,7 +36,8 @@ function lundFarm(){
     }
     groundArt(box,(c,tx,ty)=>{
       const grad=c.createLinearGradient(x,y,X,Y);
-      colors.forEach((col,i)=>grad.addColorStop(i/(colors.length-1||1),col));
+      const wash=farmWash(x,colors);
+      wash.forEach((col,i)=>grad.addColorStop(i/(wash.length-1||1),col));
       paint(c,path,grad);
       if(!rows.length)return;
       c.clip(path);c.translate(cx,cy);c.rotate(angle);
@@ -313,6 +314,7 @@ function lundFarm(){
       c.fillStyle=seed()<.46?'#343f1558':'#e0c23649';
       c.fillRect(x,y,h,h*.85)
     }
+    if(artSeason==='spring')springMeadow(c);
   });
   pool(244,524,25,10,-.24);pool(464,631,26,10,-.36);pool(578,113,55,14,-.09);
 

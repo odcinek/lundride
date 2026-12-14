@@ -68,7 +68,7 @@ function lightAt(time) {
 function tone(c, w, h, light) {
   c.save();
   c.setTransform(1,0,0,1,0,0);
-  if (light.hour < 12 || light.hour > 16) {
+  if (light.wet || (light.solar??light.hour) < 12 || (light.solar??light.hour) > 16) {
     c.globalCompositeOperation='multiply';
     c.fillStyle=light.filter;
     c.fillRect(0,0,w,h);

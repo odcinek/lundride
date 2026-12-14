@@ -61,10 +61,22 @@ const valleyLife=(()=>{
   const pastures=[[362,65,7],[563,109,5],[1167,348,6],[-44,1222,9],[-980,565,5]];
   const ponds=[lundPoint(244,524),lundPoint(464,631)];
   let time=0,work=0,dogs=[],stacks,lanes,underpasses;
+  const tyre=[];
+  const harvestSeason=()=>climate.amount('summer')+climate.amount('autumn');
+  const dry=sky=>1-progress(.08,.58,sky.wet??0);
+  function remember(trail,p,step,limit){
+    if(trail.length){
+      const gap=dist(trail.at(-1),p);
+      if(gap<step)return;
+      if(gap>15)trail.length=0;
+    }
+    trail.push({x:p.x,y:p.y,time});
+    if(trail.length>limit)trail.shift();
+  }
 
   function restore(state){
     flightTimes=perches.map((_,i)=>state?.birds?.[i]??-1);
-    time=state?.time??0;
+    time=state?.time??0;tyre.length=0;
     work=state?.work??0;
     dogs=yards.map(([id,start,end],i)=>{
       const road=localRoads()[id];
@@ -72,7 +84,7 @@ const valleyLife=(()=>{
       const posts=lineSamples(u=>at(mix(start,end,u),-4.3),Math.ceil((end-start)/3.7));
       const run=makePath(lineSamples(u=>at(mix(start+1,end-1,u),-7.1),45));
       const home=run.total*.14;
-      return {posts,run,home,center:run.at(run.total/2),id,
+      return {posts,run,home,prints:[],center:run.at(run.total/2),id,
         s:home,v:0,face:-1,wait:0,stride:0,...state?.dogs?.[i]};
     });
   }
@@ -113,10 +125,16 @@ const valleyLife=(()=>{
     time+=dt;
     // Only accumulate actual daylight work. A jump on the clock never
     // erases the swaths already cut or fast-forwards a machine.
-    work+=dt*progress(5.8,6.6,light.hour)*(1-progress(18.7,19.45,light.hour));
+    work+=dt*harvestSeason()*dry(light)*progress(5.8,6.6,light.hour)*(1-progress(18.7,19.45,light.hour));
     const p=rider.pos;
     stirFlock(p,dt);
-    for(const dog of dogs)chase(dog,p,dt,light.night<.85);
+    const snow=climate.amount('winter');
+    if(snow)remember(tyre,p,.65,124);else tyre.length=0;
+    for(const dog of dogs){
+      chase(dog,p,dt,light.night<.85);
+      if(snow)remember(dog.prints,dog.run.at(dog.s),.9,60);
+      else dog.prints.length=0;
+    }
   }
 
   // The artwork under us has already been glazed. Tint the moving pigments
@@ -167,6 +185,35 @@ const valleyLife=(()=>{
       c.fillStyle=pigment('#4b3226');c.fillRect(p.x-.19,p.y-h,.38,h);
       c.fillStyle=pigment('#ebc593');c.fillRect(p.x-.18,p.y-h,.16,h*.87);
       c.fillStyle=pigment('#ffedcc');c.fillRect(p.x-.21,p.y-h,.42,.22);
+    }
+    const snow=climate.amount('winter');
+    if(snow){
+      const depth=.3+.54*light.pack;
+      c.globalAlpha*=snow;
+      c.translate(0,-2.1-depth*.5);
+      ink(c,rails,pigment('#fbfdff'),depth);
+      for(const p of posts)disc(c,p.x,p.y-.18-.14*sin(p.x),.49,depth*.85,pigment('#fafdff'));
+    }
+    c.restore();
+  }
+
+  function snowTracks(c,snow){
+    c.save();c.scale(1,K);
+    const alpha=c.globalAlpha*snow;
+    c.lineCap='round';
+    for(let i=1;i<tyre.length;i++){
+      const p=tyre[i-1],q=tyre[i];
+      c.globalAlpha=alpha*progress(0,18,i)*(1-progress(5,15,time-p.time));
+      stroke(c,pigment('#edf5ff'),.31,[p.x,p.y+.15],[q.x,q.y+.15]);
+      stroke(c,pigment('#7b8fa9'),.2,[p.x,p.y],[q.x,q.y]);
+    }
+    for(const dog of dogs){
+      for(const [i,p] of dog.prints.entries()){
+        c.globalAlpha=alpha*.68*(1-progress(5,17,time-p.time));
+        const side=i%2?.24:-.24;
+        disc(c,p.x,p.y+side,.23,.19,pigment('#7f96b0'));
+        disc(c,p.x-.31,p.y+side,.12,.13,pigment('#91a6be'));
+      }
     }
     c.restore();
   }
@@ -344,7 +391,7 @@ const valleyLife=(()=>{
     c.translate(alongRow*cos(angle)-across*sin(angle),(alongRow*sin(angle)+across*cos(angle))*K);
     c.scale(1.23,1.23);
     tractor(c,angle+(dir>0?arc:PI-arc),metres,
-      u<length&&light.hour>5.8&&light.hour<19.45&&!reduce,green);
+      u<length&&dry(light)>.9&&light.hour>5.8&&light.hour<19.45&&!reduce,green);
     c.restore();
   }
 
@@ -499,7 +546,10 @@ const valleyLife=(()=>{
   }
 
   function farmLife(c,visible){
+    c.save();
+    c.globalAlpha*=dry(light);
     if(visible(12,48,10))washing(c);
+    c.restore();
     if(light.night<.65){
       if(visible(34,-18,12))hens(c);
       if(visible(89,-49,55))flock(c);
@@ -529,12 +579,12 @@ const valleyLife=(()=>{
         y:b.y+sin(b.ang)*dx-.8*(s.eave+s.rise+(s.stackHeight??1.4))/K,
         phase:(b.seed>>>0)%53});
     };
-    for(const b of lundFarm().items)if(b.style?.veranda)add(b);
+    for(const b of lundFarm().items)add(b);
     for(const b of paintedBuildings(hybridData.buildings))if((b.seed>>>0)%5===1)add(b);
     return out;
   }
   function smoke(c,stack){
-    const strength=.12+.52*(1-progress(7,11,light.hour)+progress(16,20,light.hour));
+    const strength=.12+.33*climate.amount('winter')+.52*(1-progress(7,11,light.hour)+progress(16,20,light.hour));
     c.save();c.translate(stack.x,stack.y*K);
     const alpha=c.globalAlpha*strength;
     for(let i=0;i<13;i++){
@@ -543,6 +593,21 @@ const valleyLife=(()=>{
       const dx=6*f*f+f*sin(time*1.3-10*f+stack.phase);
       c.globalAlpha=alpha*(1-f)**1.6;
       disc(c,dx,-f*8.7,w,w*1.34,pigment('#e7e3d9'),.5);
+    }
+    c.restore();
+  }
+
+  // Each rain ring stays in one place until the drop has dissipated.
+  function rainRings(c,p,w,h,seed,count){
+    c.save();c.translate(p.x,p.y*K);
+    const alpha=c.globalAlpha;
+    c.strokeStyle=pigment('#fbfdff');c.lineWidth=.115;
+    for(let i=0;i<count;i++){
+      const t=time*2.61+i*.618,beat=Math.floor(t),f=t-beat;
+      const a=TAU*chance(i,beat,seed),r=Math.sqrt(chance(i,beat,seed+1));
+      c.globalAlpha=alpha*(1-f)*.66;
+      c.beginPath();c.ellipse(w*r*cos(a),h*r*sin(a)*K,.57*f,.26*f,0,0,TAU);
+      c.stroke();
     }
     c.restore();
   }
@@ -640,17 +705,40 @@ const valleyLife=(()=>{
     c.translate(W/2,H/2);
     c.scale(scale,scale);
     c.translate(-cam.x,-cam.y*K);
-    for(const [i,f] of fields.entries()){
+    const snow=climate.amount('winter');
+    if(snow&&!reduce)snowTracks(c,snow);
+    c.save();
+    c.globalAlpha*=harvestSeason();
+    if(c.globalAlpha)for(const [i,f] of fields.entries()){
       if(visible(f.x,f.y,f.reach))harvest(c,f,i%2);
     }
-    for(const [x,y,n] of pastures)if(visible(x,y,29))pasture(c,x,y,n,rider.pos);
+    c.restore();
+    c.save();c.globalAlpha*=1-snow;
+    if(c.globalAlpha)for(const [x,y,n] of pastures)if(visible(x,y,29))pasture(c,x,y,n,rider.pos);
+    c.restore();
     for(const [i,dog] of dogs.entries()){
       if(!visible(dog.center.x,dog.center.y,55))continue;
       collie(c,dog,i);fence(c,dog.posts);
     }
     if(!reduce){
-      farmLife(c,visible);
-      ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))ripple(c,p,i)});
+      if(snow<1){
+        c.save();c.globalAlpha*=1-snow;
+        farmLife(c,visible);
+        ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))ripple(c,p,i)});
+        c.restore();
+      }
+      if(light.rain>.01){
+        c.save();c.globalAlpha*=light.rain;
+        ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))rainRings(c,p,3.3,1.8,700+i*2,9)});
+        if(visible(rider.pos.x,rider.pos.y,42)){
+          // The road itself, not the moving camera, anchors the drops.
+          const road=rider.road,step=3.8;
+          const mid=Math.max(0,road.total-rider.remaining);
+          for(let i=Math.max(0,Math.floor(mid/step)-9);i*step<Math.min(road.total,mid+35);i++)
+            rainRings(c,road.at(i*step),1.55,1.52,900+i*2,2);
+        }
+        c.restore();
+      }
       stacks??=findChimneys();
       for(const stack of stacks)if(visible(stack.x,stack.y,19))smoke(c,stack);
       traffic(c,visible);
@@ -658,5 +746,5 @@ const valleyLife=(()=>{
     c.restore();
   }
 
-  return {restore,advance,save,draw};
+  return {restore,advance,save,draw,newCrop(){work=0}};
 })();

@@ -30,9 +30,10 @@ let previousRide=readRoute(previousKey)||readRoute('lundReturn-4');
 const mapsDialog=$('mapsDialog'),atlasDialog=$('atlasDialog');
 let farmView=false;
 const timePanel=$('timePanel'),timeButton=$('sky'),hourSlider=$('hour');
+const seasonPanel=$('seasonPanel'),seasonButton=$('season');
 const daySeconds=12*60;
 let hour=openingHour;
-let holdTime=!!savedRide?.holdTime,light=lightAt(hour),scrubbing=false,lastMinute=-1;
+let holdTime=!!savedRide?.holdTime,light=climate.sky(),scrubbing=false,lastMinute=-1;
 worldSeed=HYBRID;
 let rider=newRide(),cruise=clamp(savedRide?.cruise||defaultCruise,2,maxCruise),zoom=1,z=1;
 let paused=true,speed=0,up=false,down=false;
@@ -41,7 +42,7 @@ let bare=false,markers=[],toastTimer,lastUpdate=-50,lastSave=0,lastTick=0,frameT
 let birdStart=5,swifts=[],lastLocality='',previewEdge,previewOptions=[];
 const touchPoints=new Map();
 let initialDist=0,initialZoom=1;
-function routeState(){return {ride:rider.save(),life:valleyLife.save(),zoom:flight.free?1:zoom,cruise,paused,hour,holdTime}}
+function routeState(){return {ride:rider.save(),life:valleyLife.save(),climate:climate.save(),zoom:flight.free?1:zoom,cruise,paused,hour,holdTime}}
 function saveRide(){
  if(!started||atPainting)return;
  savedRide=routeState();
@@ -121,6 +122,7 @@ function zoomBy(factor){
  adjustZoom(zoom*factor);
 }
 function showTime(open){
+ if(open)showSeason(false);
  timePanel.hidden=!open;
  timeButton.setAttribute('aria-expanded',open);
  scrubbing=false;
@@ -128,11 +130,11 @@ function showTime(open){
  else saveRide();
 }
 function setTime(h){
- hour=solarTime(h);light=lightAt(hour);viewStamp=null;
+ hour=solarTime(h);light=climate.sky();
  timeControls(true);saveRide();
 }
-setupLighting();
-function toggleBare(){if(!timePanel.hidden)showTime(false);bare=!bare;stage.classList.toggle('bare',bare);controls.inert=bare}
+setupSeasons();setupLighting();
+function toggleBare(){closePickers();bare=!bare;stage.classList.toggle('bare',bare);controls.inert=bare}
 function tickHUD(){
  timeControls();
  if(mappedRide()&&!atPainting&&!leavingPainting)flight.hud();
@@ -153,7 +155,7 @@ function tickHUD(){
  if($('way').textContent!==note)$('way').textContent=note;
 }
 function setGuide(){
- if(!timePanel.hidden)showTime(false);
+ closePickers();
  if(guide.open){guide.close();return}
  guide.classList.toggle('fromPainting',atPainting);
  $('previous').hidden=!previousRide?.ride;
@@ -162,27 +164,29 @@ function setGuide(){
 }
 function changeRoute(seed,restore=null){
  if(!started)return;
- if(!timePanel.hidden)showTime(false);
+ closePickers();
  if(!atPainting&&(restore||worldSeed!==LUND||rider.meters>1))rememberPrevious(routeState());
  finishOpening();
- worldSeed=seed;flight.reset();valleyLife.restore(restore?.life);
+ worldSeed=seed;flight.reset();landscape.reset();
+ if(restore)climate.restore(restore.climate);
+ valleyLife.restore(restore?.life);
  farmView=seed===REAL&&!restore&&!reduce;
  markers=[];previewEdge=null;
- dropWorld();viewStamp=null;rider=newRide(restore?.ride);cam=null;clock=0;phase=0;
+ dropWorld();rider=newRide(restore?.ride);cam=null;clock=0;phase=0;
  birdStart=4;swifts=[];offset={x:0,y:0};clearKeys();
  zoom=z=restore?.zoom??(seed===REAL?.84:1);cruise=restore?.cruise??cruise;
  if(restore){
   hour=restore.hour??955/60;holdTime=!!restore.holdTime;
   paused=!!restore.paused;
  }else if(seed!==LUND)paused=reduce;
- light=lightAt(hour);
+ light=climate.sky();
  speed=paused?0:rideSpeed(cruise);
  size();horizon.prepare();guide.close();refresh();timeControls(true);saveRide();tickHUD();onVisible();
 }
 function prepareMap(){
  if(guide.open)guide.close();
  if(atlasDialog.open)atlasDialog.close();
- if(!timePanel.hidden)showTime(false);
+ closePickers();
  if(bare)toggleBare();
  clearKeys();touchPoints.clear();drag=false;
  saveRide();
@@ -293,6 +297,7 @@ function birds(c){
  }
 }
 function showView(clean=false){
+ light=climate.sky();
  const c=ctx,p=rider.pos,a=rider.angle;
  if(atPainting||leavingPainting)paintOpeningView(c);
  else if(mappedRide()){
@@ -304,6 +309,7 @@ function showView(clean=false){
  // The back buffer rounds to whole pixels, including at fractional DPRs.
  c.setTransform(dpr,0,0,dpr,(canvas.width-W*dpr)/2,(canvas.height-H*dpr)/2);
  if(!atPainting&&worldSeed===HYBRID){
+   light=climate.foreground(light,!leavingPainting&&(z<=.47||maxExtent(cam)>=2660));
    valleyLife.draw(c,leavingPainting?progress(.26,.92,openingT):1);
  }
  if(atPainting||leavingPainting)drawPainting(c);
@@ -330,10 +336,11 @@ function showView(clean=false){
  c.scale(riderScale,riderScale);
  drawRider(c,a,phase,clamp(rider.curve*speed*.33,-1,1),speed>.3&&!down,speed,light);c.restore();
  birds(c);
+ climate.draw(c);
 }
 function photograph(){
  if(!started||rideBlocked())return;
- if(!timePanel.hidden)showTime(false);
+ closePickers();
  showView(true);
  ctx.save();
  ctx.globalAlpha=Number($('tint').style.opacity||1);
@@ -362,10 +369,10 @@ function animate(now){
  coverDirty=false;
  let dt=Math.max(0,Math.min(.25,(now-(lastTick||now))/1000));lastTick=now;
  let moved=0;
+ climate.tick(dt,!paused&&!leavingPainting&&!atPainting);
  if(!paused){
   if(!holdTime&&!scrubbing&&!leavingPainting){
    hour=solarTime(hour+dt*24/daySeconds);
-   light=lightAt(hour);
   }
   let desired=down?0:rideSpeed(up?maxCruise:cruise);
   if(!leavingPainting&&rider.onTurn&&abs(rider.curve)>.12)desired=Math.min(desired,6.3);
@@ -431,6 +438,8 @@ window.addEventListener('keydown',e=>{
  if(e.defaultPrevented)return;
  if(e.code==='KeyG'&&!e.repeat){e.preventDefault();openRouteMap();return}
  if(atPainting){openingKeys(e);return}
+ if(e.code==='Escape'&&!seasonPanel.hidden){showSeason(false);seasonButton.focus();e.preventDefault();return}
+ if(e.code==='Space'&&(seasonPanel.contains(e.target)||seasonButton===e.target))return;
  if(e.code==='Escape'&&!timePanel.hidden){showTime(false);timeButton.focus();e.preventDefault();return}
  if(!timePanel.hidden&&timePanel.contains(e.target)){
   if(e.target===hourSlider&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.code))return;
@@ -475,8 +484,9 @@ function midpoint(){
 }
 function spread(){const [a,b]=[...touchPoints.values()];return Math.max(3,dist(a,b))}
 document.addEventListener('pointerdown',e=>{
- if(timePanel.hidden||timePanel.contains(e.target)||timeButton.contains(e.target))return;
- showTime(false);
+ if(timePanel.hidden&&seasonPanel.hidden)return;
+ if(timePanel.contains(e.target)||timeButton.contains(e.target)||seasonPanel.contains(e.target)||seasonButton.contains(e.target))return;
+ closePickers();
  if(e.target===canvas)e.stopPropagation();
 },true);
 canvas.onpointerdown=e=>{

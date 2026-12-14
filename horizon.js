@@ -186,6 +186,46 @@ const horizon=(()=>{
   }
   if(farmMix)layer(c,home.img,farmMix,[-550,-550,1100,1100],view);
  }
+ // The overview is prerendered. Match the detailed foreground during
+ // a zoom. Further out, the overview can change seasons on its own.
+ const washes={spring:[136,190,72,.22],summer:[0,0,0,0],
+    autumn:[188,99,40,.28],winter:[232,242,255,.67]};
+ let lastSky,fromSky,changedAt,lastView;
+ function glazeMap(c,now,art){
+  const frame=landscape.bitmap?.frame;
+  const target=frame&&frame.season!==light.season?frame.light:light;
+  const next={...target,wash:washes[target.season]};
+  let fraction=1;
+  if(landscape.previous){
+   const sky=landscape.previous.frame.light;
+   fromSky={...sky,wash:washes[sky.season]};fraction=landscape.blend;
+   changedAt=undefined;
+  }else{
+   if(now-lastView>250||reduce)changedAt=undefined;
+   else if(lastSky&&lastSky.season!==next.season){fromSky=lastSky;changedAt=now}
+   if(changedAt!=null)fraction=progress(0,940,now-changedAt);
+  }
+  lastView=now;
+  if(fraction===1){lastSky=next;changedAt=undefined}
+  else{
+   lastSky=climate.blendSky(fromSky,next,fraction);
+   const a=fromSky.wash,b=next.wash;
+   const alpha=mix(a[3],b[3],fraction);
+   lastSky.wash=b.slice(0,3).map((n,i)=>mix(a[i]*a[3],n*b[3],fraction)/(alpha||1));
+   lastSky.wash.push(alpha);
+  }
+  if(lastSky.wash[3]){
+   const snow=progress(.28,.67,lastSky.wash[3]);
+   if(snow){
+    c.save();c.globalAlpha=art*snow*.91;c.globalCompositeOperation='color';
+    c.fillStyle='#adc3d9';c.fillRect(0,0,canvas.width,canvas.height);c.restore();
+   }
+   c.globalAlpha=art;c.fillStyle='rgba('+lastSky.wash.join(',')+')';
+   c.fillRect(0,0,canvas.width,canvas.height);
+  }
+  c.globalAlpha=art;
+  tone(c,canvas.width,canvas.height,lastSky);
+ }
  function paint(c){
   const now=performance.now(),sx=scale*dpr,sy=sx*slope(scale);
   const view={sx,sy,x0:cam.x-canvas.width/2/sx,y0:cam.y-canvas.height/2/sy};
@@ -218,8 +258,7 @@ const horizon=(()=>{
   }
   if(art>0){
    details(c,view,now,extent,art);
-   c.globalAlpha=art;
-   tone(c,canvas.width,canvas.height,light);
+   glazeMap(c,now,art);
   }
   c.restore();
  }
@@ -240,6 +279,12 @@ function distantView(c,clean=false){
  const moving=!clean&&cameraMoving();
  const ratio=moving&&ready&&Math.min(W,H)<=820?Math.min(1.35,fullDpr):fullDpr;
  if(dpr!==ratio)setResolution(ratio);
+ if(far===1){
+  // A switch at atlas scale must never reveal the old summer close-up
+  // for a few frames when the camera descends back into winter.
+  if(landscape.bitmap&&landscape.bitmap.frame.season!==light.season)landscape.reset();
+  else if(landscape.previous)landscape.retire();
+ }
  if(far>0){
   horizon.paint(c);
  }else $('airCredit').hidden=true;

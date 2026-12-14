@@ -104,7 +104,24 @@ function canopy(index){
    green=31+(fruit?104+cool:101+cool)*f;
    blue=fruit ? 13+(24+cool)*f : 15+(44+cool)*f;
   }
-  const a=pine?smooth(-1,1,edge):smooth(-3,3,edge);
+    if(!pine&&artSeason==='autumn'){
+      const f=green/132;
+      red=33+f*(index%3===1?173:207);
+      green=18+f*[124,60,163,88][index%4];blue=14+f*24;
+    }
+    if(!pine&&artSeason==='spring'){
+      const f=green/132;
+      red=34+f*106;green=52+f*139;blue=18+f*49;
+      if(index<7){
+        const bloom=clamp(.62+1.29*knot+1.35*brush+1.21*tooth,.04,1);
+        red=mix(red,120+158*f,bloom);green=mix(green,79+162*f,bloom);blue=mix(blue,82+148*f,bloom);
+      }
+    }
+    if(pine&&artSeason==='winter'){
+      const snow=clamp((light-.18)*1.93+sin(py*.24+4*knot+px*.06)*.11,0,1);
+      red+=snow*182;green+=snow*182;blue+=snow*201;
+    }
+    const a=pine?smooth(-1,1,edge):smooth(-3,3,edge);
   d[j]=red;d[j+1]=green;d[j+2]=blue;d[j+3]=255*a;
  }
  c.putImageData(img,0,0);
@@ -126,12 +143,13 @@ function initPigments(){
 
 // Blend mirrored impressions during the hours when the sun changes sides.
 // At night the moon lights the opposite side of the grove.
-let crownMix = -1, crowns;
+let crownMix = -1, crownSeason, crowns;
 function lightTrees(light) {
   const level = Math.round(64*progress(-.58,.58,light.face.dx));
-  if (level===crownMix) return;
+  if (level===crownMix&&crownSeason===artSeason) return;
+  crownSeason=artSeason;
   crownMix=level;
-  crowns=forestPaint.map((tree,k) => {
+  crowns=grove().map((tree,k) => {
     if(level===64)return tree;
     const next=shadePaint[k] ||= surface(tree.width,tree.height);
     const ctx=next.getContext('2d');

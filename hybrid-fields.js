@@ -69,7 +69,8 @@ function brushedField(sc,kind,angle,rings,n){
   sc.land.push({bounds,draw(c,tx,ty){
     const random=rng(seed);
     const grad=c.createLinearGradient(l,lightSide?t:bottom,right,lightSide?bottom:t);
-    colors.forEach((color,i)=>grad.addColorStop(i/(colors.length-1),color));
+    const wash=cropWash(kind,n,colors);
+    wash.forEach((color,i)=>grad.addColorStop(i/(wash.length-1),color));
     c.save();c.fillStyle=grad;c.fill(shape,'evenodd');c.clip(shape,'evenodd');
     // Soft washes pool in the hollows, with heavier pigment in meadows.
     for(let j=0;j<dabs;j++){

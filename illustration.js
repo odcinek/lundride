@@ -12,7 +12,12 @@ function paintedRoad(sc,pts,kind,bridge=false){
   }
   // The divided highway is a muted ribbon. Preserve which road crosses on top.
   const line=pen(pts),main=kind.startsWith('trunk');
-  (bridge?sc.bridges:sc.land).push({bounds:pathBounds(pts,w+5),draw(c){
+  (bridge?sc.bridges:sc.land).push({bounds:pathBounds(pts,w+5),frozen(c){
+    if(bridge)ink(c,line,'#62758a',w+3.1);
+    ink(c,line,'#ffffff',w+2.1);ink(c,line,'#8294a9',w+.55);
+    ink(c,line,'#acbccb',w);
+    c.save();c.setLineDash([4,4]);ink(c,line,'#f7fbfe',.23);c.restore();
+  },draw(c){
     if(bridge)ink(c,line,'#1e201996',w+3);
     ink(c,line,main?'#5c5441':'#61432c',w+1);
     ink(c,line,main?'#a69677':'#c9a478',w);
@@ -31,7 +36,9 @@ function illustration(){
   for(const [kind,rings] of data.zones){
     if(!pigment[kind])continue;
     const {shape,bounds}=localShape(rings);
-    sc.land.push({bounds,draw(c){
+    sc.land.push({bounds,frozen:kind==='water'?c=>{
+      c.fillStyle='#b9d1df';c.fill(shape,'evenodd');ink(c,shape,'#91abbd',.9);
+    }:null,draw(c){
       c.fillStyle=pigment[kind];c.fill(shape,'evenodd');
       if(kind==='water')ink(c,shape,'#3744318a',1.1);
     }});
@@ -40,7 +47,9 @@ function illustration(){
   data.yards.forEach((rings,n)=>brushedYard(sc,rings,n));
   for(const [width,xy] of data.streams){
     const w=width>3?width*1.38:width*1.68,pts=realPoints(xy),line=pen(pts);
-    sc.land.push({bounds:pathBounds(pts,w+6),draw(c){
+    sc.land.push({bounds:pathBounds(pts,w+6),frozen(c){
+      ink(c,line,'#fff',w+3.7);ink(c,line,'#91a8be',w+.67);ink(c,line,'#b5cddc',w);
+    },draw(c){
       ink(c,line,'#35411c55',w+5);ink(c,line,'#5d6739',w+2.5);ink(c,line,'#2b4436',w+.94);
       ink(c,line,'#3b596e',w);ink(c,line,'#517491',w*.78);ink(c,line,'#6384a04d',w*.51);
       c.save();c.setLineDash([.8,1.6,1.5,4.6,2.2,9.7]);ink(c,line,'#b7cfdb7a',.12);c.restore();

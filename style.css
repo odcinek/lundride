@@ -114,15 +114,15 @@ header{z-index:1}
 .moments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .moments button{font-size:.87rem;justify-content:flex-start;padding-left:12px;gap:8px;white-space:nowrap;height:39px;background:#fff8da13;border:1px solid #fff8da19;border-radius:24px}
 .moments button:before{content:'';width:15px;height:15px;flex:none;border-radius:50%;background:linear-gradient(150deg,var(--sunlight),var(--shade));box-shadow:inset 0 0 0 1px #fff5d739,0 0 0 1px #121c2b26}
-.moments button:hover,#holdTime:hover{background:#ffffff24}
+.moments button:hover,:is(#holdTime,#holdSeason):hover{background:#ffffff24}
 .moments button[aria-pressed=true]{background:#fff2ce;color:var(--pine);font-weight:bold}
 .cycle{border-top:1px solid #ffffff26;margin-top:14px;padding-top:4px;font-size:.84rem}
 .cycle>span{opacity:.78}
-#holdTime{font-weight:700;gap:9px;min-height:40px;border-radius:18px;padding:0 6px;margin-right:-6px}
-#holdTime span{border-radius:20px;background:#ffffff38;height:20px;width:35px;padding:3px;transition:background .2s}
-#holdTime span:after{content:'';display:block;width:14px;height:14px;border-radius:50%;background:var(--light);transition:transform .2s}
-#holdTime[aria-checked=true] span{background:#f5cd87}
-#holdTime[aria-checked=true] span:after{background:var(--pine);transform:translateX(15px)}
+:is(#holdTime,#holdSeason){font-weight:700;gap:9px;min-height:40px;border-radius:18px;padding:0 6px;margin-right:-6px}
+:is(#holdTime,#holdSeason) span{border-radius:20px;background:#ffffff38;height:20px;width:35px;padding:3px;transition:background .2s}
+:is(#holdTime,#holdSeason) span:after{content:'';display:block;width:14px;height:14px;border-radius:50%;background:var(--light);transition:transform .2s}
+:is(#holdTime,#holdSeason)[aria-checked=true] span{background:#f5cd87}
+:is(#holdTime,#holdSeason)[aria-checked=true] span:after{background:var(--pine);transform:translateX(15px)}
 @media(max-width:640px){
  #lightName{display:none}#nextLight{width:44px;padding:0 0 0 2px;justify-content:center}
 }
@@ -408,3 +408,26 @@ nav>button span{display:none}
  #zoom{grid-column:1/-1}
  #zoom button,#startOver,#fly{width:40px;height:40px}
 }
+
+/* Season controls share the clock's sizing and touch targets. */
+#season{border-radius:26px}
+#season svg:first-child{color:var(--seasonColor);width:22px;height:22px}
+#season svg:last-child{width:17px;height:17px;transition:transform .2s}
+#season[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#season[aria-expanded=true]{background:#203b32}
+#seasonPanel{padding:15px 16px 9px;width:min(324px,calc(100vw - 32px));max-height:calc(100svh - 95px);overflow:auto}
+.seasonHeading{font-size:.94rem;font-weight:bold;margin-bottom:8px}
+.seasonChoices{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+.seasonChoices button,.weatherChoices button{padding:0 11px;font-size:.88rem;height:42px;border-radius:25px;background:#fff8da11;border:1px solid #fff8da1a}
+.seasonChoices button{justify-content:flex-start;gap:9px}
+.seasonChoices svg{color:var(--seasonColor);width:20px;height:20px}
+.seasonChoices button:hover,.weatherChoices button:hover{background:#ffffff26}
+.seasonChoices button[aria-pressed=true],.weatherChoices button[aria-pressed=true]{background:#fff2ce;color:var(--pine);font-weight:bold}
+.seasonChoices button[aria-pressed=true] svg{color:var(--pine)}
+.weatherChoices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#studySeasons{margin:4px 0 12px;padding-bottom:12px;border-bottom:1px solid #ffffff26}
+@media(max-width:839px){#season svg:last-child{display:none}}
+@media(min-width:840px){#seasonName{min-width:4.1em}}
+@media(max-width:455px){nav{gap:5px}#locality{overflow-wrap:anywhere;max-height:3.6em}}
+@media(max-width:410px){#locality{display:none}#mapControl:after{content:"Map";font-weight:bold;font-size:.84rem;text-shadow:0 1px 4px #0f1d1c}}
+@media(max-width:354px){#mapControl:after{display:none}nav{gap:3px}#sky{padding-inline:6px}#sky svg{width:15px}}

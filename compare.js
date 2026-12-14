@@ -1,20 +1,21 @@
 'use strict';
 // Use the actual landscape pipeline at the drawing's surveyed origin. The
 // drawing lives in its own DOM layer. Neither the route nor its clock moves.
+let studySeason='summer';
 function renderStudy(minute=955){
   const dest=$('studyGame');
   const local=worldSeed===REAL;
   const seed=local||worldSeed===HYBRID?worldSeed:LUND;
-  if(dest.mapSeed===seed&&dest.mapMinute===minute)return;
+  if(dest.mapSeed===seed&&dest.mapMinute===minute&&dest.season===studySeason)return;
   const saved=worldSeed;
   try{
     worldSeed=seed;
     if(dest.width!==1080||dest.height!==898){dest.width=1080;dest.height=898}
-    const g=dest.getContext('2d',{alpha:false}),lighting=lightAt(minute/60);
+    const g=dest.getContext('2d',{alpha:false}),lighting=fieldLight(minute/60,studySeason,0,.66);
     if(local)drawCountry(g,1080,898,-23,3,4.55,lighting);
     else drawCountry(g,1080,898,0,0,6.5,lighting);
     edgeShade(g,1080,898);
-    dest.mapSeed=seed;
+    dest.season=studySeason;dest.mapSeed=seed;
     dest.mapMinute=minute;
   }finally{
     worldSeed=saved;
@@ -24,7 +25,10 @@ function renderStudy(minute=955){
 let studyFrame=0;
 function setStudyTime(minute,immediate=false){
   const slider=$('studyHour'),button=$('studyTime');
-  const clock=clockFace(minute/60),index=lightIndex(minute/60),preset=lightingStops[index];
+  const clock=clockFace(minute/60),index=lightIndex(minute/60,studySeason),preset=lightingStops[index];
+  daylightRange(slider,studySeason);
+  for(const b of $('studySeasons').children)b.setAttribute('aria-pressed',b.dataset.season===studySeason);
+  Array.from($('studyMoments').children).forEach((b,i)=>b.title=clockFace(seasons[studySeason].hours[i]));
   if(+slider.value!==minute)slider.value=minute;
   slider.setAttribute('aria-valuetext',clock);
   $('studyTimeLabel').value=clock;
@@ -55,10 +59,11 @@ function openStudy(){
   back.setAttribute('aria-label',label);
   back.title=label+' (Esc)';
   if(guide.open)guide.close();
-  if(!timePanel.hidden)showTime(false);
+  closePickers();
   if(bare)toggleBare();
   clearKeys();touchPoints.clear();drag=false;
   saveRide();
+  studySeason=climate.state.season;
   study.showModal();
   if(!$('drawing').src)$('drawing').src='lund-original.jpg';
   setStudyTime(Math.floor(hour*60+1e-6)%1440,true);
@@ -85,6 +90,11 @@ function setupStudy(){
   makePresets($('studyMoments'),minute=>{
     showClock(false,true);
     pickTime(minute,true);
+  },()=>studySeason);
+  makeSeasons($('studySeasons'),name=>{
+    studySeason=name;
+    if(!paired&&+range.value===100)updateMix(50);
+    setStudyTime(+slider.value,true);
   });
   clockButton.onclick=e=>showClock(panel.hidden,e.detail===0);
   slider.oninput=()=>pickTime(+slider.value);
@@ -207,7 +217,7 @@ function setupStudy(){
       e.preventDefault();
       if(e.repeat)return;
       if(e.code==='KeyT')showClock(panel.hidden,true);
-      else pickTime(adjacentLight(+slider.value/60,e.shiftKey?-1:1).at,true);
+      else pickTime(adjacentLight(+slider.value/60,e.shiftKey?-1:1,studySeason).at,true);
       return;
     }
     if((e.target===range||e.target===slider)&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageDown','PageUp'].includes(e.code))return;

@@ -442,6 +442,9 @@
       if(style.returnWing)return long+span-Math.abs(u);
       return long;
     }
+    // Raise the snow surface above the fascia. Keep the ridge continuous
+    // across both roof slopes, with an irregular lip on the near eave.
+    const snow=light?.snow||0;
     function roofSide(v){
       const x=span*v;
       const sun=-sunV*v;
@@ -451,6 +454,25 @@
       // At the join of an L-shaped barn, end the ridge at the other
       // wing's centreline. Shorten the inside eave to meet the cross roof.
       const edge1=P(-long,x,H),edge2=P(roofEnd(x),x,H);
+      if(snow){
+        const ridge=P(-long,0,peak+snow),top=P(roofEnd(0),0,peak+snow);
+        const lip=P(-long,x,H+snow),corner=P(roofEnd(x),x,H+snow);
+        poly(sun>.05?'#fdfdf9':'#ccdbe9',[ridge,top,corner,lip]);
+        if(v===V){
+          poly('#b3c6d9',[lip,corner,edge2,edge1]);
+          line('#f5fbff',snow*.51,[lip,corner]);
+          for(let u=-long+.24;u<roofEnd(x);u+=.61){
+            const drop=.22+.15*Math.sin(5.14*u+seed)+.08*Math.cos(1.4*u);
+            line('#edf6fe',snow*(.24+drop),[P(u-.27,x,H+snow*.78),P(u+.27,x,H+snow*.78)]);
+          }
+          line('#96a9bd',.12,[edge1,edge2]);
+        }
+        if(!style.hip&&!style.returnWing){
+          const end=U<0?-long:long;
+          poly('#deebf6',[P(end,0,peak),P(end,0,peak+snow),P(end,x,H+snow),P(end,x,H)]);
+        }
+        return;
+      }
       poly(tint,[P(-long,0,peak),P(roofEnd(0),0,peak),edge2,edge1]);
       const inner=span/(shed?10:22);
       for(let i=inner;i<span;i+=inner){
@@ -470,7 +492,7 @@
       if((!style.hip&&!style.returnWing)||U<0)line(endCol.trim,.147,[P(U*long,0,peak),P(U*long,x,H)]);
     }
     roofSide(-V);roofSide(V);
-    line('rgba(255,246,226,.31)',.087,[P(-long,0,peak),P(roofEnd(0),0,peak)]);
+    line(snow?'#fbfdff':'rgba(255,246,226,.31)',snow?.26:.087,[P(-long,0,peak+snow),P(roofEnd(0),0,peak+snow)]);
     for(let x of chimneys){
       const m=stack,h=peak+chimneyHeight;
       // Project the stack's shadow down the near roof plane.
