@@ -7,14 +7,18 @@
     !/^phc_[A-Za-z0-9_-]{16,}$/.test(config?.token)||!['US','EU'].includes(config.region))return;
 
  const host='https://'+config.region.toLowerCase()+'.i.posthog.com/batch/';
- const pref='lund.analytics.v1', device='lund.visitor.v1';
- const get=key=>{try{return localStorage.getItem(key)}catch{return null}};
- const blocked=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1';
+ // Migrate off the old persistent visitor ID. A refusal from an earlier
+ // release still applies, including when another open tab saves it.
+ document.getElementById('ridePrivacy').hidden=false;
+ const pref='lund.analytics.v1';
+ let declined=false;
+ try{
+   declined=localStorage.getItem(pref)==='no';
+   localStorage.removeItem('lund.visitor.v1');
+ }catch{}
+ if(declined||navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'||!window.crypto?.randomUUID)return;
  const id=()=>crypto.randomUUID();
- if(!window.crypto?.randomUUID)return;
  const seconds=ms=>Math.round(ms)/1000;
- const el=name=>document.getElementById(name);
- const bar=el('analyticsChoice'), settings=el('analyticsSettings'), toggle=el('statsAllowed');
  // A source category is enough to distinguish the Reddit audience.
  const source=(()=>{
    try{
@@ -26,7 +30,7 @@
      return 'other';
    }catch{return 'direct'}
  })();
- let enabled=false,visitor,session,visit,seenBefore,buffer=[],timer,flushTimer;
+ let enabled=true,session=id(),visit=id(),buffer=[],flushTimer;
  let visibleSince=null,stats,road,lastFrame,seenNorway,steps,firstTurn;
  let ride=0,rideTime=0,paintingTime=0,stoppedAt=null,priorView;
  const thresholds=[30,300,900];
@@ -49,12 +53,12 @@
  }
  function event(name,fields={}){
    if(!enabled)return;
-   buffer.push({event:name,distinct_id:visitor,timestamp:new Date().toISOString(),properties:{
+   buffer.push({event:name,distinct_id:session,timestamp:new Date().toISOString(),properties:{
      $session_id:session,$window_id:visit,$process_person_profile:false,$geoip_disable:true,
      $current_url:'https://odcinek.github.io/lundride/',$pathname:'/lundride/',
      $host:'odcinek.github.io',$referring_domain:source,
      $device_type:matchMedia('(pointer: coarse)').matches?(innerWidth<768?'Mobile':'Tablet'):'Desktop',
-     game:'lund',returning_browser:seenBefore,ride_number:ride,screen:view(),...fields
+     game:'lund',ride_number:ride,screen:view(),...fields
    }});
    if(buffer.length>=12)send();
    else if(!flushTimer)flushTimer=setTimeout(send,3000);
@@ -124,38 +128,14 @@
    event('lund_turn_taken',{direction:direction===-1?'left':'right',first_turn:!firstTurn});
    firstTurn=true;
  }
- function startCollection(){
-   if(enabled||blocked)return;
-   const saved=get(device);
-   seenBefore=/^[a-f0-9-]{36}$/.test(saved||'');
-   visitor=seenBefore?saved:id();
-   try{localStorage.setItem(device,visitor)}catch{}
-   session=id();visit=id();ride=rideTime=steps=paintingTime=0;stats=reset();
-   firstTurn=seenNorway=false;road=stoppedAt=lastFrame=null;
-   enabled=true;resume();
-   event('$pageview');
-   if(!atPainting)beginRide('already_playing');
-   timer=setInterval(()=>{if(visibleSince!==null)checkpoint('interval')},30000);
- }
- function stopCollection(){
+ // Nothing links two loads of the game. The ID also rotates after
+ // 30 minutes in the background.
+ const timer=setInterval(()=>{if(visibleSince!==null)checkpoint('interval')},30000);
+ window.addEventListener('storage',e=>{
+   if(e.key!==pref||e.newValue!=='no')return;
    enabled=false;buffer=[];clearInterval(timer);clearTimeout(flushTimer);
-   flushTimer=visibleSince=null;visitor=session=visit=null;
-   try{localStorage.removeItem(device)}catch{}
- }
- function apply(choice,save=false){
-   if(save)try{localStorage.setItem(pref,choice)}catch{}
-   bar.hidden=blocked||choice==='yes'||choice==='no';
-   settings.hidden=false;toggle.disabled=blocked;
-   toggle.checked=!blocked&&choice==='yes';
-   el('statsBlocked').hidden=!blocked;
-   if(toggle.checked)startCollection();else stopCollection();
-   if(atPainting){frameOpening();coverDirty=true}
- }
- el('allowStats').onclick=()=>apply('yes',true);
- el('denyStats').onclick=()=>apply('no',true);
- el('statsInfo').onclick=()=>{openMaps();settings.scrollIntoView({block:'nearest'})};
- toggle.onchange=()=>apply(toggle.checked?'yes':'no',true);
- window.addEventListener('storage',e=>{if(e.key===pref||e.key===null)apply(get(pref))});
+   visibleSince=null;session=visit=null;
+ });
  window.addEventListener('pagehide',()=>{
    suspend();
    if(enabled){event('$pageleave');send()}
@@ -168,7 +148,7 @@
  document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume());
  // Capture stable control names before the click handler changes the view.
  document.addEventListener('click',e=>{
-   if(!enabled||e.target.closest('#analyticsChoice,#analyticsSettings'))return;
+   if(!enabled)return;
    const b=e.target.closest('button,a,summary');
    if(!b)return;
    const control=b.id||b.closest('.moments')?.id||
@@ -198,5 +178,8 @@
    transition(){if(enabled){account(performance.now());lastFrame=null}},
    painting(){priorView='painting';paintingTime=0;lastFrame=null}
  };
- apply(get(pref));
+ stats=reset();
+ resume();
+ event('$pageview');
+ if(!atPainting)beginRide('already_playing');
 })();

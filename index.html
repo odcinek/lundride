@@ -86,10 +86,6 @@
     <button id="startRide" aria-keyshortcuts="Space" title="Play (Space)"><svg aria-hidden="true"><use href="#i-play"/></svg><span id="startLabel">Play</span></button>
     <button id="continueRide" hidden>Resume<span id="savedDistance"></span></button>
   </div>
-  <div id="analyticsChoice" hidden role="group" aria-label="Optional ride analytics">
-    <span>Share ride stats with PostHog? <button id="statsInfo">Details</button></span>
-    <span><button id="denyStats">No thanks</button><button id="allowStats">Allow</button></span>
-  </div>
 </section>
 </main>
 <dialog id="guide" aria-labelledby="guideTitle">
@@ -142,12 +138,7 @@
     <p><a href="https://www.google.com/maps/@60.10123,11.23698,254m/data=!3m1!1e3" target="_blank" rel="noopener noreferrer">View the farms on Google Maps</a> · Ullensaker, Norway</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL).</p>
     <p class="licenseNote">Country Ride is a non-commercial project. Its original code is <a href="LICENSE.txt" target="_blank" rel="noopener">MIT licensed</a>. The illustration belongs to u/etlund. Map data, imagery and fonts have separate licenses.</p>
-    <section id="analyticsSettings" hidden aria-label="Privacy">
-      <label><input type="checkbox" id="statsAllowed"> Share ride stats with PostHog</label>
-      <p>If you agree, this browser saves a random ID to count return visits. We share the referring site, device type, time here, game controls, roads ridden in the game and frame performance. We don't record your screen or ask for your location.</p>
-      <p>Uncheck to stop sharing and clear the ID. Your saved ride stays on this device.</p>
-      <p id="statsBlocked" hidden>Your browser's privacy setting has turned sharing off.</p>
-    </section>
+    <p id="ridePrivacy" hidden><strong>Ride analytics.</strong> This game uses PostHog to measure time, controls used, roads ridden, performance, device type and referral source. Each visit gets a temporary ID. Your saved ride stays on this device. We don't record your screen.</p>
     <details id="sources"><summary>Map sources and other licenses</summary>
     <p>Roads, fields and building footprints © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. The <a href="ullensaker.js" download>survey data</a> and <a href="hybrid-data.js" download>illustrated adaptation</a> are available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License 1.0</a>.</p>
     <p>Meta and World Resources Institute (WRI), <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">High Resolution Canopy Height Maps, v2</a> (2026). Source imagery © 2016 Vantor. Accessed 13 December 2026. Height estimates converted to <a href="canopy.png" download>4 m samples</a> for illustrated trees under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
@@ -226,5 +217,5 @@
 <script defer src="ullensaker.js"></script><script defer src="routes.js"></script><script defer src="buildings.js"></script><script defer src="valley.js"></script><script defer src="atlas.js"></script>
 <script defer src="hybrid-data.js"></script><script defer src="hybrid-fields.js"></script><script defer src="hybrid-farms.js"></script><script defer src="old-hybrid.js"></script><script defer src="illustration.js"></script>
 <script defer src="lighting-ui.js"></script><script defer src="compare.js"></script><script defer src="opening.js"></script><script defer src="wash.js"></script><script defer src="flight.js"></script><script defer src="horizon.js"></script><script defer src="ride.js"></script>
-<script defer src="posthog-config.js"></script><script defer src="analytics.js"></script>
+<script defer src="posthog-config.js"></script><script defer src="analytics.js?v=24"></script>
 </body></html>
