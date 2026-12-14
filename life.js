@@ -60,7 +60,7 @@ const valleyLife=(()=>{
   const yards=[[2,9,94],[76,104,171],[518,292,365]];
   const pastures=[[362,65,7],[563,109,5],[1167,348,6],[-44,1222,9],[-980,565,5]];
   const ponds=[lundPoint(244,524),lundPoint(464,631)];
-  let time=0,work=0,dogs=[],stacks,lanes,underpasses;
+  let time=0,work=0,stoppedFor=0,dogs=[],stacks,lanes,underpasses;
   const tyre=[];
   const harvestSeason=()=>climate.amount('summer')+climate.amount('autumn');
   const dry=sky=>1-progress(.08,.58,sky.wet??0);
@@ -77,7 +77,7 @@ const valleyLife=(()=>{
   function restore(state){
     flightTimes=perches.map((_,i)=>state?.birds?.[i]??-1);
     time=state?.time??0;tyre.length=0;
-    work=state?.work??0;
+    work=state?.work??0;stoppedFor=state?.stoppedFor??0;
     dogs=yards.map(([id,start,end],i)=>{
       const road=localRoads()[id];
       const at=(d,offset)=>along(road.at(d),road.angle(d),0,offset);
@@ -89,12 +89,11 @@ const valleyLife=(()=>{
     });
   }
   function save(){
-    return {time,work,birds:flightTimes.slice(),dogs:dogs.map(({s,v,face,wait,stride})=>({s,v,face,wait,stride}))};
+    return {time,work,stoppedFor,birds:flightTimes.slice(),dogs:dogs.map(({s,v,face,wait,stride})=>({s,v,face,wait,stride}))};
   }
 
   function chase(dog,p,dt,day){
     const {run,home,center}=dog;
-    if(dog.wait===0&&abs(dog.s-home)<.001&&abs(dog.v)<.001&&dist(center,p)>105)return;
     const near=day&&abs(p.x-center.x)<73&&abs(p.y-center.y)<56;
     let goal=home,pace=2.6,following=false;
     dog.wait=Math.max(0,dog.wait-dt);
@@ -108,9 +107,25 @@ const valleyLife=(()=>{
         goal=clamp(u*run.total,0,run.total);
         pace=15.65;following=true;
         dog.wait=3.2;
+        // Once the cyclist stops, come up to the fence, take a few
+        // steps to sniff along it and return. Give chase on departure.
+        if(stoppedFor>1.5){
+          const t=(stoppedFor-1.5)%9.4;
+          const wander=progress(0,3.3,t)-progress(4.8,7.2,t);
+          goal+=(goal<run.total/2?6.7:-6.7)*wander;
+          pace=abs(goal-dog.s)>10?15.65:3.8;
+        }
       }
     }
-    if(!following&&dog.wait>0)goal=dog.s;
+    if(!following){
+      if(dog.wait>0)goal=dog.s;
+      else if(day){
+        // Short walks from the gate even when nobody is passing.
+        const t=(time+(dog.id-2)*.39)%23;
+        const walk=progress(0,6,t)-progress(8,15,t);
+        goal+=Math.min(12,run.total*.24)*walk;
+      }
+    }
     const gap=goal-dog.s;
     const wanted=Math.sign(gap)*Math.min(pace,Math.sqrt(2*30*abs(gap)),abs(gap)*5);
     dog.v+=clamp(wanted-dog.v,-dt*32,dt*32);
@@ -121,11 +136,12 @@ const valleyLife=(()=>{
     else if(near&&abs(p.x-run.at(dog.s).x)>2)dog.face=Math.sign(p.x-run.at(dog.s).x);
     dog.stride+=abs(dog.s-before)*TAU/(2.4+abs(dog.v)*.17);
   }
-  function advance(dt,rider,light){
+  function advance(dt,rider,light,moving=true){
     time+=dt;
-    // Only accumulate actual daylight work. A jump on the clock never
-    // erases the swaths already cut or fast-forwards a machine.
-    work+=dt*harvestSeason()*dry(light)*progress(5.8,6.6,light.hour)*(1-progress(18.7,19.45,light.hour));
+    stoppedFor=moving?0:stoppedFor+dt;
+    // Match the season's daylight. Slow down on wet ground and stop
+    // throwing dust, without freezing a mower halfway along a row.
+    work+=dt*harvestSeason()*light.sun*mix(.55,1,dry(light));
     const p=rider.pos;
     stirFlock(p,dt);
     const snow=climate.amount('winter');
@@ -391,7 +407,7 @@ const valleyLife=(()=>{
     c.translate(alongRow*cos(angle)-across*sin(angle),(alongRow*sin(angle)+across*cos(angle))*K);
     c.scale(1.23,1.23);
     tractor(c,angle+(dir>0?arc:PI-arc),metres,
-      u<length&&dry(light)>.9&&light.hour>5.8&&light.hour<19.45&&!reduce,green);
+      u<length&&dry(light)>.9&&light.sun>.5&&!reduce,green);
     c.restore();
   }
 
@@ -552,10 +568,10 @@ const valleyLife=(()=>{
     c.restore();
     if(light.night<.65){
       if(visible(34,-18,12))hens(c);
-      if(visible(89,-49,55))flock(c);
+      if(!reduce&&visible(89,-49,55))flock(c);
       ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))ducks(c,p,i)});
     }
-    if(light.night>.2&&visible(41,-15,70)){
+    if(!reduce&&light.night>.2&&visible(41,-15,70)){
       // Two bats hunting above the lane at dusk.
       for(let i=0;i<2;i++){
         const t=time*(.55+i*.13)+i*4,x=38+39*sin(t);
@@ -706,7 +722,7 @@ const valleyLife=(()=>{
     c.scale(scale,scale);
     c.translate(-cam.x,-cam.y*K);
     const snow=climate.amount('winter');
-    if(snow&&!reduce)snowTracks(c,snow);
+    if(snow)snowTracks(c,snow);
     c.save();
     c.globalAlpha*=harvestSeason();
     if(c.globalAlpha)for(const [i,f] of fields.entries()){
@@ -720,29 +736,27 @@ const valleyLife=(()=>{
       if(!visible(dog.center.x,dog.center.y,55))continue;
       collie(c,dog,i);fence(c,dog.posts);
     }
-    if(!reduce){
-      if(snow<1){
-        c.save();c.globalAlpha*=1-snow;
-        farmLife(c,visible);
-        ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))ripple(c,p,i)});
-        c.restore();
-      }
-      if(light.rain>.01){
-        c.save();c.globalAlpha*=light.rain;
-        ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))rainRings(c,p,3.3,1.8,700+i*2,9)});
-        if(visible(rider.pos.x,rider.pos.y,42)){
-          // The road itself, not the moving camera, anchors the drops.
-          const road=rider.road,step=3.8;
-          const mid=Math.max(0,road.total-rider.remaining);
-          for(let i=Math.max(0,Math.floor(mid/step)-9);i*step<Math.min(road.total,mid+35);i++)
-            rainRings(c,road.at(i*step),1.55,1.52,900+i*2,2);
-        }
-        c.restore();
-      }
-      stacks??=findChimneys();
-      for(const stack of stacks)if(visible(stack.x,stack.y,19))smoke(c,stack);
-      traffic(c,visible);
+    if(snow<1){
+      c.save();c.globalAlpha*=1-snow;
+      farmLife(c,visible);
+      ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))ripple(c,p,i)});
+      c.restore();
     }
+    if(!reduce&&light.rain>.01){
+      c.save();c.globalAlpha*=light.rain;
+      ponds.forEach((p,i)=>{if(visible(p.x,p.y,5))rainRings(c,p,3.3,1.8,700+i*2,9)});
+      if(visible(rider.pos.x,rider.pos.y,42)){
+        // The road itself, not the moving camera, anchors the drops.
+        const road=rider.road,step=3.8;
+        const mid=Math.max(0,road.total-rider.remaining);
+        for(let i=Math.max(0,Math.floor(mid/step)-9);i*step<Math.min(road.total,mid+35);i++)
+          rainRings(c,road.at(i*step),1.55,1.52,900+i*2,2);
+      }
+      c.restore();
+    }
+    stacks??=findChimneys();
+    for(const stack of stacks)if(visible(stack.x,stack.y,19))smoke(c,stack);
+    traffic(c,visible);
     c.restore();
   }
 

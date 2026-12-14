@@ -1,5 +1,5 @@
 'use strict';
-// A season lasts a full day of riding, regardless of where the player sets
+// A season lasts a full day in the valley, regardless of where the player sets
 // the clock. Weather continues when a season is pinned. All timers are local.
 const climate=(()=>{
  const defaults={season:'summer',age:0,hold:false,weather:'auto',elapsed:0,pack:.32};
@@ -25,20 +25,18 @@ const climate=(()=>{
   state.season=season;state.age=state.elapsed=0;
   state.pack=defaults.pack;wet=forecast();
  }
- function tick(dt,riding){
-  if(riding){
-   state.elapsed+=dt;
-   if(!state.hold){
-    state.age+=dt;
-    if(state.age>=daySeconds){
-     const next=(seasonOrder.indexOf(state.season)+1)%seasonOrder.length;
-     choose(seasonOrder[next]);
-     if(state.season==='spring')valleyLife.newCrop();
-     timeControls(true);saveRide();
-    }
+ function tick(dt){
+  state.elapsed+=dt;
+  if(!state.hold){
+   state.age+=dt;
+   if(state.age>=daySeconds){
+    const next=(seasonOrder.indexOf(state.season)+1)%seasonOrder.length;
+    choose(seasonOrder[next]);
+    if(state.season==='spring')valleyLife.newCrop();
+    timeControls(true);saveRide();
    }
-   if(state.season==='winter')state.pack=Math.min(1,state.pack+dt*wet/72);
   }
+  if(state.season==='winter')state.pack=Math.min(1,state.pack+dt*wet/72);
   const goal=forecast();
   wet=reduce?goal:wet+clamp(goal-wet,-dt*.75,dt*.75);
  }
@@ -76,7 +74,10 @@ const climate=(()=>{
  const particles=Array.from({length:1550},()=>[r(),r(),r(),r()]);
  const mod=x=>x-Math.floor(x);
  function precipitation(c,t,rain,snow){
-  const count=clamp(Math.round(W*H/834),330,particles.length);
+  // Keep the weather legible without a fast, full-screen flurry when
+  // the device asks for less motion.
+  let count=clamp(Math.round(W*H/834),330,particles.length);
+  if(reduce){count=Math.ceil(count*.21);t*=.29}
   if(snow>.001){
    c.fillStyle='#fff';
    for(let i=0;i<count;i++){
@@ -91,7 +92,7 @@ const climate=(()=>{
    c.globalAlpha=rain;c.strokeStyle='#e1f0ff60';c.lineWidth=1.06;c.beginPath();
    for(let i=0;i<count*.69;i++){
     const [a,b,d,e]=particles[i],u=t*(.8+e*.42);
-    const y=mod(b+u*818/H)*H,x=mod(a+u*228/W)*W,L=7+21*d*d;
+    const y=mod(b+u*818/H)*H,x=mod(a+u*228/W)*W,L=(7+21*d*d)*(reduce?.58:1);
     c.moveTo(x,y);c.lineTo(x+.28*L,y+L);
    }
    c.stroke();
@@ -124,11 +125,11 @@ const climate=(()=>{
   }
  }
  function draw(c){
-  if(reduce||atPainting||leavingPainting)return;
+  if(atPainting||leavingPainting)return;
   const k=progress(.48,.92,z)*progress(.85,2.6,scale);
   if(!k)return;
   c.save();
-  foliage(c,clock,k*amount('autumn'),k*amount('spring'));
+  if(!reduce)foliage(c,clock,k*amount('autumn'),k*amount('spring'));
   precipitation(c,clock,k*light.rain,k*light.snow);
   c.restore();
  }

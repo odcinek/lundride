@@ -87,7 +87,9 @@ function refresh(){
  $('mapControl').title=mappedRide()?'Route map (G)':'Maps (G)';
  $('guideMaps').title=$('mapControl').title;
  $('way').hidden=paused;
- icon('go',paused?'play':'pause',paused?'Resume riding':'Pause');
+ const action=paused?'Resume riding':'Stop the bike';
+ icon('go',paused?'play':'pause',action);
+ $('go').title=action+' (Space)';
  $('left').setAttribute('aria-pressed',rider.signal===-1);
  $('right').setAttribute('aria-pressed',rider.signal===1);
  $('cruise').value=cruise;$('speedSetting').value=cruise+' km/h';
@@ -99,7 +101,7 @@ function play(){
  paused=!paused;
  globalThis.lundStats?.event(paused?'lund_paused':'lund_resumed');
  if(paused){speed=0;up=down=false}
- refresh();saveRide();
+ refresh();tickHUD();saveRide();
 }
 function clearKeys(){up=down=false}
 function choose(s){
@@ -368,24 +370,29 @@ function animate(now){
  if(!H||rideBlocked()||(atPainting&&!coverDirty)){lastTick=0;return}
  coverDirty=false;
  let dt=Math.max(0,Math.min(.25,(now-(lastTick||now))/1000));lastTick=now;
+ // The saved pause flag belongs to the bike. Only the title, dialogs
+ // and a hidden tab suspend the world. The intro keeps its painted sky.
+ if(!atPainting&&!leavingPainting){
+  climate.tick(dt);
+  if(!holdTime&&!scrubbing)hour=solarTime(hour+dt*24/daySeconds);
+ }
  let moved=0;
- climate.tick(dt,!paused&&!leavingPainting&&!atPainting);
- if(!paused){
-  if(!holdTime&&!scrubbing&&!leavingPainting){
-   hour=solarTime(hour+dt*24/daySeconds);
-  }
+ if(!paused&&!atPainting){
   let desired=down?0:rideSpeed(up?maxCruise:cruise);
   if(!leavingPainting&&rider.onTurn&&abs(rider.curve)>.12)desired=Math.min(desired,6.3);
   speed+=clamp(desired-speed,-(down?9:3.4)*dt,(up?4.4:3.1)*dt);
   let dx=dt*speed,oldSignal=rider.signal;
   rider.tick(dx);moved=dx;
-  if(worldSeed===HYBRID&&!reduce)valleyLife.advance(dt,rider,light);
   if(oldSignal!==rider.signal){
    if(oldSignal&&!rider.signal)globalThis.lundStats?.turn(oldSignal);
    refresh();
   }
   if(!down)phase+=dx*1.18;
-  clock+=dt;if(clock>birdStart&&!reduce&&light.night<.8)newBirds();
+ }
+ if(!atPainting){
+  clock+=dt;
+  if(worldSeed===HYBRID)valleyLife.advance(dt,rider,light,moved>0);
+  if(clock>birdStart&&!reduce&&light.night<.8)newBirds();
  }
  if(leavingPainting)advanceOpening();
  if(mappedRide()&&!atPainting&&!leavingPainting){
@@ -458,7 +465,7 @@ window.addEventListener('keydown',e=>{
  ...Object.fromEntries(paceSteps.map((pace,i)=>['Digit'+(i+1),()=>speedChange(pace)]))})[e.code];
  if(fn){
   e.preventDefault();
-  if(leavingPainting&&!['KeyA','KeyD','ArrowLeft','ArrowRight','KeyW','ArrowUp'].includes(e.code))finishOpening();
+  if(leavingPainting&&!['Space','KeyA','KeyD','ArrowLeft','ArrowRight','KeyW','ArrowUp'].includes(e.code))finishOpening();
   fn()
  }
 });
