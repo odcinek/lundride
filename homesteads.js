@@ -8,7 +8,7 @@ function placeHomesteads(sc,pt){
   // North side of the lane. Four stacks, a white stable door and two
   // perpendicular wings meeting at the valley of the long cattle house.
   add('house',390,353.5,13.9,9.05,-.715,{
-    eave:6.53,rise:2.74,roof:'#cda977',paint:'#ffffff',chimneys:[-.52,.05,.44,.76],stackHeight:1.03,
+    bedtime:22+4/60,eave:6.53,rise:2.74,roof:'#cda977',paint:'#ffffff',chimneys:[-.52,.05,.44,.76],stackHeight:1.03,
     porch:false,veranda:true,bays:7,doorBay:1,shade:'#a6bbc6'
   });
   add('shed',508,288,10.4,6.57,-.713,{
@@ -35,7 +35,7 @@ function placeHomesteads(sc,pt){
     eave:2.86,rise:1.31,roof:'#8c5749',white:true,paint:'#fff9f1',shade:'#69869a',chimneys:[-.32],endDoor:true
   });
   add('house',699,569,15.2,10.7,.771,{
-    eave:5.86,rise:6.12,roof:'#dfaaa1',paint:'#ffffff',chimneys:[-.6,.54],stackHeight:.91,porch:true,shade:'#7190a1'
+    bedtime:22+41/60,eave:5.86,rise:6.12,roof:'#dfaaa1',paint:'#ffffff',chimneys:[-.6,.54],stackHeight:.91,porch:true,shade:'#7190a1'
   });
   add('shed',687,635,5.3,5,.69,{
     eave:2.07,rise:1.79,roof:'#8c7573',paint:'#544040',shade:'#2c2229',plain:true,raised:true,chimneys:[-.64],stackHeight:.55

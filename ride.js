@@ -41,7 +41,7 @@ let bare=false,markers=[],toastTimer,lastUpdate=-50,lastSave=0,lastTick=0,frameT
 let birdStart=5,swifts=[],lastLocality='',previewEdge,previewOptions=[];
 const touchPoints=new Map();
 let initialDist=0,initialZoom=1;
-function routeState(){return {ride:rider.save(),zoom:flight.free?1:zoom,cruise,paused,hour,holdTime}}
+function routeState(){return {ride:rider.save(),life:valleyLife.save(),zoom:flight.free?1:zoom,cruise,paused,hour,holdTime}}
 function saveRide(){
  if(!started||atPainting)return;
  savedRide=routeState();
@@ -165,7 +165,7 @@ function changeRoute(seed,restore=null){
  if(!timePanel.hidden)showTime(false);
  if(!atPainting&&(restore||worldSeed!==LUND||rider.meters>1))rememberPrevious(routeState());
  finishOpening();
- worldSeed=seed;flight.reset();
+ worldSeed=seed;flight.reset();valleyLife.restore(restore?.life);
  farmView=seed===REAL&&!restore&&!reduce;
  markers=[];previewEdge=null;
  dropWorld();viewStamp=null;rider=newRide(restore?.ride);cam=null;clock=0;phase=0;
@@ -303,6 +303,9 @@ function showView(clean=false){
  }
  // The back buffer rounds to whole pixels, including at fractional DPRs.
  c.setTransform(dpr,0,0,dpr,(canvas.width-W*dpr)/2,(canvas.height-H*dpr)/2);
+ if(!atPainting&&worldSeed===HYBRID){
+   valleyLife.draw(c,leavingPainting?progress(.26,.92,openingT):1);
+ }
  if(atPainting||leavingPainting)drawPainting(c);
  if(atPainting){opening.classList.add('ready');return}
  const aerial=mappedRide()&&!leavingPainting;
@@ -369,6 +372,7 @@ function animate(now){
   speed+=clamp(desired-speed,-(down?9:3.4)*dt,(up?4.4:3.1)*dt);
   let dx=dt*speed,oldSignal=rider.signal;
   rider.tick(dx);moved=dx;
+  if(worldSeed===HYBRID&&!reduce)valleyLife.advance(dt,rider,light);
   if(oldSignal!==rider.signal){
    if(oldSignal&&!rider.signal)globalThis.lundStats?.turn(oldSignal);
    refresh();

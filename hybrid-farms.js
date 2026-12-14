@@ -8,6 +8,10 @@ function paintedBuildings(rows){
     const r=rng(o.seed+753),s=o.style;
     const house=o.kind==='house'||o.kind==='cottage';
     if(house){
+      // Two houses on the evening leg of the loop. Like the farm at
+      // Lund, they keep their own hours even if you take a different road.
+      if(o.x===913.2&&o.y===970.3)s.bedtime=21+42/60;
+      if(o.x===863&&o.y===1068.6)s.bedtime=21+56/60;
       const white=o.kind==='house'||s.white;
       s.paint=white?pick(r,['#fffcf2','#fdfcf8','#fbf8ec']):pick(r,timber);
       s.roof=r()<.13?pick(r,zinc):pick(r,tiles);

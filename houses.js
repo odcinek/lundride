@@ -27,6 +27,25 @@
     p.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
     return side(p).concat(side(p.reverse()));
   }
+  // A night spans two dates. Sample the schedule in local minutes so a
+  // saved ride, the time slider and the offscreen painter always agree.
+  function household(hour,bedtime,seed){
+    const minute=(hour<12?hour+24:hour)*60;
+    const bed=60*(bedtime??(20.85+(seed%181)/60));
+    const wake=24*60+264+((seed>>>8)%79);
+    const after=start=>Math.min(1,Math.max(0,(minute-start)/1.5));
+    const lastPage=bed+17+(seed>>>12)%37;
+    return {
+      kitchen:1-after(bed)+after(wake+7),
+      stairs:after(bed-1)-after(bed+8)+after(wake+2)-after(wake+12),
+      bedroom:after(bed+6)-after(lastPage)+after(wake)-after(wake+10),
+      porch:seed%4===0?.66:.19+.68*(1-after(bed+10)+after(wake)),
+      // A few late readers, or a light left on in the kitchen.
+      nightLight:seed%6===0?.54:0,
+      side:seed&1?1:-1
+    };
+  }
+
   w.drawFarmBuilding=function(c,kind,length,width,angle,seed,pass,light,building){
     const style=building?.style||{};
     const lights=pass==='lights';
@@ -117,10 +136,9 @@
       }
     }
     if(lights){
-      // Count across midnight so that a household can go to bed after 24:00.
-      const h=light.hour<12?light.hour+24:light.hour;
+      const home=household(light.hour,style.bedtime,Math.imul(seed|0,0x9e3779b9)>>>0);
       const fade=t=>Math.max(0,Math.min(1,t));
-      const delay=rand()*1.5, dusk=rand()*.23;
+      const dusk=rand()*.23;
       const alpha=c.globalAlpha;
       function glow(x,y,r){
         const g=c.createRadialGradient(x,y,0,x,y,r);
@@ -131,12 +149,18 @@
       }
       function room(x,z,w,hgt,door=false){
         const offset=rand(), key=rand(), warmth=rand();
-        const awake=1-fade((h-21.6-delay-offset)*2)+fade((h-28.2-delay+offset)*2);
-        // A hall and one ground floor room remain lit after the family turns in.
-        const stays=door||(x<0&&z<2&&key<.84);
-        if(!stays&&key>(z<2?.87:.54))return;
-        const on=fade((light.lamp-dusk-offset*.12)*1.85);
-        const power=on*(stays?.68+.32*awake:awake);
+        const upstairs=z>plinth+2.5;
+        // Keep adjacent windows in a room together. The stair light
+        // bridges the six in-game minutes (three ride seconds) between floors.
+        let power;
+        if(door)power=Math.max(home.stairs,home.kitchen*.68,home.porch*.35);
+        else if(!upstairs)power=Math.max(home.kitchen*(key<.79||x*home.side<0?1:.16),
+          x*home.side<0&&key<.55?home.nightLight:0);
+        else if(house&&z>=eave)power=0;
+        else if(!house||x*home.side>.25)power=home.bedroom;
+        else if(Math.abs(x)<.5)power=home.stairs*.65;
+        else power=key<.36?home.kitchen*.4:0;
+        power*=fade((light.lamp-dusk-offset*.12)*1.85);
         if(power<=0)return;
         c.globalAlpha=alpha*power;
         glow(x,z+hgt/2,door?2.8:2.18);
@@ -153,7 +177,7 @@
       }
       if(hasPorch&&Math.abs(C)>.11){
         c.save();c.transform(C,S*Y,-S*V,C*V*Y,...P(entrance,B*V));
-        c.scale(.82,1.23);c.globalAlpha=alpha*fade((light.lamp-dusk)*1.6)*.78;
+        c.scale(.82,1.23);c.globalAlpha=alpha*fade((light.lamp-dusk)*1.6)*home.porch;
         glow(0,1.0,3.85);c.restore();
       }
       for(const gable of [false,true]){

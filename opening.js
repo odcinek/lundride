@@ -167,6 +167,7 @@ function startFromPainting(){
   if(!atPainting||study.open||guide.open)return;
   rememberPrevious(savedRide);
   globalThis.lundStats?.beginRide('new');
+  valleyLife.restore();
   atPainting=false;leavingPainting=true;
   opening.inert=true;
   stage.classList.remove('at-rest');stage.classList.add('departing');

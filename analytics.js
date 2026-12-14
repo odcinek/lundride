@@ -59,7 +59,7 @@
      $current_url:'https://odcinek.github.io/lundride/',$pathname:'/lundride/',
      $host:'odcinek.github.io',$referring_domain:source,
      $device_type:matchMedia('(pointer: coarse)').matches?(innerWidth<768?'Mobile':'Tablet'):'Desktop',
-     game:'lund',game_build:28,ride_number:ride,screen:view(),...fields
+     game:'lund',game_build:29,ride_number:ride,screen:view(),...fields
    }});
    // Send the first view immediately, even if the player leaves in under three seconds.
    if(name==='$pageview'||buffer.length>=12)send();
