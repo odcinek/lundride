@@ -114,19 +114,19 @@ header{z-index:1}
 .moments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .moments button{font-size:.87rem;justify-content:flex-start;padding-left:12px;gap:8px;white-space:nowrap;height:39px;background:#fff8da13;border:1px solid #fff8da19;border-radius:24px}
 .moments button:before{content:'';width:15px;height:15px;flex:none;border-radius:50%;background:linear-gradient(150deg,var(--sunlight),var(--shade));box-shadow:inset 0 0 0 1px #fff5d739,0 0 0 1px #121c2b26}
-.moments button:hover,:is(#holdTime,#holdSeason):hover{background:#ffffff24}
+.moments button:hover,:is(#holdTime,#holdSeason,#showFps):hover{background:#ffffff24}
 .moments button[aria-pressed=true]{background:#fff2ce;color:var(--pine);font-weight:bold}
 .cycle{border-top:1px solid #ffffff26;margin-top:14px;padding-top:4px;font-size:.84rem}
 .cycle>span{opacity:.78}
-:is(#holdTime,#holdSeason){font-weight:700;gap:9px;min-height:40px;border-radius:18px;padding:0 6px;margin-right:-6px}
-:is(#holdTime,#holdSeason) span{border-radius:20px;background:#ffffff38;height:20px;width:35px;padding:3px;transition:background .2s}
-:is(#holdTime,#holdSeason) span:after{content:'';display:block;width:14px;height:14px;border-radius:50%;background:var(--light);transition:transform .2s}
-:is(#holdTime,#holdSeason)[aria-checked=true] span{background:#f5cd87}
-:is(#holdTime,#holdSeason)[aria-checked=true] span:after{background:var(--pine);transform:translateX(15px)}
+:is(#holdTime,#holdSeason,#showFps){font-weight:700;gap:9px;min-height:40px;border-radius:18px;padding:0 6px;margin-right:-6px}
+:is(#holdTime,#holdSeason,#showFps) span{border-radius:20px;background:#ffffff38;height:20px;width:35px;padding:3px;transition:background .2s}
+:is(#holdTime,#holdSeason,#showFps) span:after{content:'';display:block;width:14px;height:14px;border-radius:50%;background:var(--light);transition:transform .2s}
+:is(#holdTime,#holdSeason,#showFps)[aria-checked=true] span{background:#f5cd87}
+:is(#holdTime,#holdSeason,#showFps)[aria-checked=true] span:after{background:var(--pine);transform:translateX(15px)}
 @media(max-width:640px){
  #lightName{display:none}#nextLight{width:44px;padding:0 0 0 2px;justify-content:center}
 }
-@media(max-width:370px){
+@media(max-width:375px){
  nav{gap:4px}nav button{width:37px;height:37px}#nextLight{width:38px}#sky{padding-inline:8px;gap:3px}
  .moments button{padding-left:9px;gap:6px;font-size:.83rem}
 }
@@ -431,3 +431,22 @@ nav>button span{display:none}
 @media(max-width:455px){nav{gap:5px}#locality{overflow-wrap:anywhere;max-height:3.6em}}
 @media(max-width:410px){#locality{display:none}#mapControl:after{content:"Map";font-weight:bold;font-size:.84rem;text-shadow:0 1px 4px #0f1d1c}}
 @media(max-width:354px){#mapControl:after{display:none}nav{gap:3px}#sky{padding-inline:6px}#sky svg{width:15px}}
+
+#fps:not([hidden]){display:flex;align-items:baseline;justify-content:center;gap:4px;
+ width:76px;border-left:1px solid #ffffff45;font-size:.93rem;line-height:18px;font-weight:700;font-variant-numeric:tabular-nums}
+#fps small{font-size:.67rem;letter-spacing:.05em;color:#ffdfaa}
+#guide #showFps{width:100%;justify-content:space-between;margin:0 0 10px;padding:0}
+#showFps[aria-checked=false] span{background:#26352450}
+#showFps[aria-checked=true] span{background:#376046}
+#showFps[aria-checked=true] span:after{background:var(--light)}
+@media(max-width:930px){
+ #fps:not([hidden]){flex-direction:column;align-items:center;gap:1px;width:43px;line-height:1}
+ #fps small{font-size:.58rem}
+}
+@media(max-width:390px){
+ header:has(#fps:not([hidden])) #mapControl:after{display:none}
+}
+@media(max-width:359px){
+ #fps:not([hidden]){width:35px;font-size:.82rem}
+ header:has(#fps:not([hidden])) #sky svg{display:none}
+}

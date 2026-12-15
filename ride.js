@@ -303,7 +303,7 @@ function showView(clean=false){
  const c=ctx,p=rider.pos,a=rider.angle;
  if(atPainting||leavingPainting)paintOpeningView(c);
  else if(mappedRide()){
-  if(!distantView(c,clean))return;
+  if(!distantView(c,clean))return false;
  }else{
   c.setTransform(1,0,0,1,0,0);
   paintWindow(c,canvas.width,canvas.height,cam.x,cam.y,scale*dpr,z!==zoom||drag,light);
@@ -333,12 +333,14 @@ function showView(clean=false){
  if(speck===1)return;
  const riderScale=clamp(scale*2.48,mix(13,4,pullback*(1-progress(1,3.6,scale))),47);
  const cover=riderCover.capture(c,p,s,a,riderScale);
- c.save();
- c.globalAlpha=leavingPainting?progress(.055,.31,openingT):1-speck;
- c.translate(s.x,s.y);
- c.scale(riderScale,riderScale);
- drawRider(c,a,phase,clamp(rider.curve*speed*.33,-1,1),speed>.3&&!down,speed,light);c.restore();
- if(cover)riderCover.restore(c,cover);
+ const bike=cover?.target??c;
+ bike.save();
+ bike.globalAlpha=leavingPainting?progress(.055,.31,openingT):1-speck;
+ if(cover)bike.setTransform(cover.unit,0,0,cover.unit,cover.cx,cover.cy);
+ else{bike.translate(s.x,s.y);bike.scale(riderScale,riderScale)}
+ drawRider(bike,a,phase,clamp(rider.curve*speed*.33,-1,1),speed>.3&&!down,speed,light,cover?.flush);
+ bike.restore();
+ cover?.flush('source-over');
  birds(c);
  climate.draw(c);
 }
@@ -363,13 +365,40 @@ function photograph(){
  $('photo').src=url;$('save').href=url;$('save').download=districtName()+'-'+Math.round(rider.meters)+'m-'+clockFace(hour).replace(':','')+'.png';
  picture.showModal();clearKeys()
 }
+// Measure completed ride frames against real elapsed time, including slow
+// frames and stops at the roadside. Exclude menus and background tabs.
+const frameMeter=(()=>{
+ const key='lundShowFps',box=$('fps'),button=$('showFps'),value=$('frameRate');
+ let start,frames=0,enabled=false;
+ function reset(){start=undefined;frames=0}
+ function set(on){
+  enabled=on;box.hidden=!on;button.setAttribute('aria-checked',on);
+  value.textContent='-';reset();
+ }
+ try{set(localStorage.getItem(key)==='1')}catch(_){}
+ button.onclick=()=>{
+  set(!enabled);
+  try{localStorage.setItem(key,enabled?'1':'0')}catch(_){}
+ };
+ function tick(now){
+  if(!enabled)return;
+  if(start===undefined){start=now;return}
+  frames++;
+  if(now-start<500)return;
+  const fps=String(Math.round(1000*frames/(now-start)));
+  if(value.textContent!==fps)value.textContent=fps;
+  start=now;frames=0;
+ }
+ return {tick,reset};
+})();
 function onVisible(){
+ frameMeter.reset();
  lastTick=0;clearKeys();
  if(rideBlocked())saveRide()
 }
 function animate(now){
  frameToken=requestAnimationFrame(animate);
- if(!H||rideBlocked()||(atPainting&&!coverDirty)){lastTick=0;return}
+ if(!H||rideBlocked()||(atPainting&&!coverDirty)){lastTick=0;frameMeter.reset();return}
  coverDirty=false;
  let dt=Math.max(0,Math.min(.25,(now-(lastTick||now))/1000));lastTick=now;
  // The saved pause flag belongs to the bike. Only the title, dialogs
@@ -426,7 +455,7 @@ function animate(now){
  }
  focusOpening(intro);
  if(mappedRide()&&!atPainting&&!leavingPainting)flight.project();
- showView();
+ if(showView()!==false&&!atPainting)frameMeter.tick(now);
  if(now-lastUpdate>90){tickHUD();lastUpdate=now;
   if(!paused&&!leavingPainting&&!cameraMoving()&&(!mappedRide()||z>=.72&&!flight.free))warmAhead(cam.x,cam.y,canvas.width,canvas.height,scale*dpr,cam.ax,cam.ay)
  }
@@ -504,7 +533,7 @@ canvas.onpointerdown=e=>{
  touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,start:performance.now(),moved:false,dx:offset.x,dy:offset.y});
  if(touchPoints.size>1){
   for(const t of touchPoints.values())t.moved=true;
-  flight.interrupt();initialDist=spread();initialZoom=zoom;
+  flight.interrupt();initialDist=spread();initialZoom=zoom=z;
   const mid=midpoint();
   if(mappedRide()&&flight.free)flight.setAnchor(mid.x,mid.y);
  }
@@ -520,7 +549,7 @@ canvas.onpointermove=e=>{
   }
   adjustZoom(initialZoom*Math.pow(ratio,mappedRide()?1.55:1));return;
  }
- if(t.pinched)return;
+
  if(Math.hypot(t.x-t.x0,t.y-t.y0)>6||t.moved){
   if(mappedRide()&&(flight.free||z<.67)){
    if(!t.moved||!flight.anchor){
@@ -536,7 +565,16 @@ canvas.onpointermove=e=>{
 };
 function release(e){
  let t=touchPoints.get(e.pointerId);if(!t)return;touchPoints.delete(e.pointerId);
- if(touchPoints.size){for(let p of touchPoints.values())p.pinched=true;return}
+ if(touchPoints.size){
+  // Continue panning from the remaining finger, rather than from the
+  // original midpoint. Never turn a pinch into a tap or a camera jump.
+  if(flight.anchor)flight.project();
+  flight.anchor=null;
+  for(const p of touchPoints.values()){
+   p.x0=p.x;p.y0=p.y;p.dx=offset.x;p.dy=offset.y;p.moved=true;
+  }
+  return;
+ }
  drag=false;
  if(flight.anchor&&zoom===z){flight.project();flight.anchor=null}
  if(t.moved||e.type==='pointercancel')return;
@@ -551,7 +589,7 @@ window.addEventListener('blur',()=>{clearKeys();saveRide();touchPoints.clear();d
 window.addEventListener('pagehide',saveRide);document.addEventListener('visibilitychange',onVisible);
 window.addEventListener('resize',size);
 async function begin(){
- setupOpening();size();refresh();if(W<800)raster=8;
+ setupOpening();size();refresh();if(W<800)maxRaster=raster=8;
  await Promise.all([loadPaint(),typeof loadLocalTrees==='function'?loadLocalTrees():null,$('original').decode().catch(()=>{})]);
  if(!$('original').naturalWidth)opening.classList.add('no-print');
  else softPrint=featherPrint($('original'));

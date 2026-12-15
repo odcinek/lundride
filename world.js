@@ -551,8 +551,15 @@ function district(i,j){
  return sc;
 }
 const tileSize=84, tiles=new Map(),scenes=new Map();
-let raster=10;
-const cacheLimit=()=>Math.min(51,Math.floor(63500000/(tileSize*tileSize*raster*raster)));
+let raster=10,maxRaster=10;
+// Leave space for the visible tiles and a border of neighbours under
+// the same memory budget. A wide view must not evict its own first row.
+function fitRaster(width,height,s){
+ const cols=Math.ceil(width/(s*tileSize))+2,rows=Math.ceil(height/(s*K*tileSize))+2;
+ const next=Math.min(maxRaster,cols*rows>79?6:cols*rows>51?8:10);
+ if(next!==raster){dropWorld();raster=next}
+}
+const cacheLimit=()=>Math.min(128,Math.floor(36000000/(tileSize*tileSize*raster*raster)));
 function boundsHit(b,x,y,p=0){return b[0]<=x+tileSize+p&&b[1]<=y+tileSize+p&&b[2]>=x-p&&b[3]>=y-p}
 // Compare may draw the original farm while a generated ride is paused.
 // Keep both landscapes in the existing bounded caches when scrubbing time.
@@ -741,7 +748,7 @@ const landscape={
    const timeout=setTimeout(()=>this.stop(),15000);
    this.started=()=>{clearTimeout(timeout);resolve()};
    try{
-    this.worker=new Worker('landscape-worker.js?v=36');
+    this.worker=new Worker('landscape-worker.js?v=37');
     this.worker.onerror=this.worker.onmessageerror=()=>this.stop();
     this.worker.onmessage=({data})=>{
      if(!data.image){this.stop();return}
@@ -750,7 +757,7 @@ const landscape={
      this.busy=false;
      this.started();
     };
-    this.request(w,h,0,0,s,coverage,light,{raster,trees:hybridTrees});
+    this.request(w,h,0,0,s,coverage,light,{maxRaster,trees:hybridTrees});
    }catch(_){this.stop()}
   });
  },
@@ -793,6 +800,7 @@ const landscape={
   }
   const width=w+2*mx,height=h+2*my;
   const old=this.bitmap;
+  fitRaster(width,height,s);
   const reuse=old&&old.frame.season===frame.season&&old.image.width===width&&old.image.height===height;
   const image=reuse?old.image:surface(width,height);
   frame.leaves=drawCountry(image.getContext('2d',{alpha:false}),width,height,frame.x,frame.y,s,light);
@@ -813,7 +821,7 @@ const landscape={
   }
   const f=this.bitmap?.frame;
   const spare=margin(f),usable=spare>=1;
-  if((!moving||!preview||s===f?.s)&&
+  if(!this.busy&&(!moving||!preview)&&
      (!usable||s!==f.s||f.w!==w||f.h!==h||f.season!==light.season||
       elapsed(f)>=1/60-1e-8||abs(f.light.wet-light.wet)>.012||abs(f.light.pack-light.pack)>.025||
       abs(x-f.x)*s>(f.mx-w*(coverage-1)/2)*.42||

@@ -1,7 +1,7 @@
 'use strict';
-// The landscape is flattened before the cyclist is drawn. Save the pixels
-// under nearby foreground silhouettes, then lay them back over the rider.
-// This keeps the actual lighting, snow, grain and window lights intact.
+// Cut foreground silhouettes out of a small transparent rider layer.
+// Sampling the entire scene canvas to restore a patch forces the browser
+// to finish rasterizing the landscape before it can draw the cyclist.
 const riderCover=(()=>{
  const sheets=[],bare=[],shades=[],levels=[];
  let nearby,centre,seed;
@@ -40,6 +40,14 @@ const riderCover=(()=>{
   }
   return shades[key];
  }
+ function layer(i,w,h){
+  const sheet=sheets[i]??=surface(1,1);
+  if(sheet.width<w)sheet.width=Math.ceil(w/64)*64;
+  if(sheet.height<h)sheet.height=Math.ceil(h/64)*64;
+  const g=sheet.getContext('2d');
+  g.clearRect(0,0,w,h);
+  return g;
+ }
  function capture(c,p,s,angle,size){
   const sx=scale*dpr,sy=sx*(mappedRide()&&!leavingPainting?slope(scale):K);
   const cx=canvas.width/2+(s.x-W/2)*dpr,cy=canvas.height/2+(s.y-H/2)*dpr;
@@ -67,11 +75,7 @@ const riderCover=(()=>{
   if(!hits.length)return;
   const w=r-l,h=b-t;
   function mask(i,sky){
-   const sheet=sheets[i]??=surface(1,1);
-   if(sheet.width<w)sheet.width=Math.ceil(w/64)*64;
-   if(sheet.height<h)sheet.height=Math.ceil(h/64)*64;
-   const g=sheet.getContext('2d');
-   g.clearRect(0,0,w,h);
+   const g=layer(i,w,h);
    g.save();g.setTransform(sx,0,0,sy,cx-l-p.x*sx,cy-t-p.y*sy);
    for(const q of hits){
     if(q.kind)building(g,q,'body',sky.face);
@@ -98,15 +102,20 @@ const riderCover=(()=>{
    g.drawImage(old.canvas,0,0,w,h,0,0,w,h);
    g.globalAlpha=1;
   }
-  g.globalCompositeOperation='source-in';
-  g.drawImage(c.canvas,l,t,w,h,0,0,w,h);
   g.restore();
-  return {image:g.canvas,l,t,w,h};
+  const target=layer(2,w,h);
+  // Composite the lamp separately to retain additive light on the road.
+  function flush(mode){
+   target.save();target.resetTransform();target.globalAlpha=1;
+   target.globalCompositeOperation='destination-out';
+   target.drawImage(g.canvas,0,0,w,h,0,0,w,h);
+   c.save();c.resetTransform();c.globalCompositeOperation=mode;
+   c.drawImage(target.canvas,0,0,w,h,l,t,w,h);
+   c.restore();
+   if(mode==='lighter')target.clearRect(0,0,w,h);
+   target.restore();
+  }
+  return {target,flush,cx:cx-l,cy:cy-t,unit};
  }
- function restore(c,{image,l,t,w,h}){
-  c.save();c.resetTransform();
-  c.drawImage(image,0,0,w,h,l,t,w,h);
-  c.restore();
- }
- return {capture,restore};
+ return {capture};
 })();

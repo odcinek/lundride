@@ -1,6 +1,6 @@
 /* Local coordinates are metres forward, right and up, centered between the tyres.
    Pass an unprojected, uniformly scaled context. Wheel and leg rotations share a crank. */
-function drawRider(ctx, angle, phase, lean = 0, pedaling = true, speed = 0, light = {}) {
+function drawRider(ctx, angle, phase, lean = 0, pedaling = true, speed = 0, light = {}, flush) {
   const c = Math.cos(angle), s = Math.sin(angle);
   const {lamp = 0, dx = 1.18, dy = .31, strength = 1} = light;
   const bank = Math.max(-1, Math.min(1, lean)) * .225;
@@ -112,7 +112,7 @@ function drawRider(ctx, angle, phase, lean = 0, pedaling = true, speed = 0, ligh
     oval(q,.1,.09,lens);
     ctx.restore();
   }
-  if (lamp > 0) beam();
+  if (lamp > 0) { beam(); flush?.('lighter'); }
 
   // Cast the moving silhouette onto the lane, keeping all the spokes transparent.
   ctx.save();

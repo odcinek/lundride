@@ -4,25 +4,47 @@
 const horizon=(()=>{
  const regional=[[8,132,70],[10,540,293],[12,2172,1183],[14,8699,4745]];
  const pictures=new Map(),extra=new Map();
+ let fadeUntil=0,baseCount=0;
  let scene='',worker,threaded=true,painting=false,nextFetch=0,busy=0,lastCenter;
  function open(name){
   if(pictures.has(name))return pictures.get(name);
-  const pic={img:new Image(),ready:Infinity};
-  pic.img.decoding='async';
-  pic.img.onload=()=>{pic.ready=performance.now()};
-  pic.img.onerror=()=>{pic.failed=true};
-  pic.img.src=name+'.webp';
+  const pic={ready:Infinity};
   pictures.set(name,pic);
+  const map=name.includes('hybrid');
+  const url=name+'.webp'+(map?'?v=37':'');
+  // Decode the large maps before the first gesture that needs them.
+  // Keep the image fallback for browsers without bitmap decoding.
+  function loaded(image){
+   if(pictures.get(name)!==pic){image.close?.();return}
+   pic.img=image;pic.ready=performance.now();fadeUntil=pic.ready+340;
+  }
+  function fallback(){
+   const img=new Image();
+   img.decoding='async';
+   img.onload=async()=>{
+    if(map&&img.decode)await img.decode().catch(()=>{});
+    loaded(img);
+   };
+   img.onerror=()=>{pic.failed=true};
+   img.src=url;
+  }
+  if(map&&typeof createImageBitmap==='function'){
+   fetch(url).then(r=>r.blob()).then(blob=>createImageBitmap(blob)).then(loaded,fallback);
+  }else fallback();
   return pic;
+ }
+ function discard(name){
+  pictures.get(name)?.img?.close?.();
+  pictures.delete(name);
  }
  function prepare(){
   if(!mappedRide()||typeof Image==='undefined')return;
   const next=worldSeed===HYBRID?'hybrid':'real';
   if(next===scene)return;
   if(scene){
-   for(const name of pictures.keys())if(name.startsWith('detail/'))pictures.delete(name);
-   pictures.delete('farms-'+scene);
-   pictures.delete('valley-'+scene);
+   for(const name of pictures.keys())if(name.startsWith('detail/'))discard(name);
+   discard('farms-'+scene);
+   discard('valley-'+scene);
   }
   scene=next;
   open('north');
@@ -33,6 +55,7 @@ const horizon=(()=>{
   for(const [level] of regional.slice(0,-1))open('romerike-'+level);
   open('scandinavia');
   open('outskirts');
+  baseCount=pictures.size-1;
  }
  const fade=(pic,now)=>pic?.ready<=now?progress(0,340,now-pic.ready):0;
  function ready(){
@@ -114,9 +137,9 @@ const horizon=(()=>{
   if(snap){
    left=Math.round(left);top=Math.round(top);right=Math.round(right);bottom=Math.round(bottom);
   }
-  if(right<0||bottom<0||left>canvas.width||top>canvas.height)return;
+  if(right<0||bottom<0||left>c.canvas.width||top>c.canvas.height)return;
   c.globalAlpha=alpha;
-  const l=Math.max(0,left),t=Math.max(0,top),r=Math.min(canvas.width,right),b=Math.min(canvas.height,bottom);
+  const l=Math.max(0,left),t=Math.max(0,top),r=Math.min(c.canvas.width,right),b=Math.min(c.canvas.height,bottom);
   const u=img.width/(right-left),v=img.height/(bottom-top);
   if(r>l&&b>t)c.drawImage(img,(l-left)*u,(t-top)*v,(r-l)*u,(b-t)*v,l,t,r-l,b-t);
  }
@@ -170,7 +193,7 @@ const horizon=(()=>{
   // the entire valley underneath it when only this sheet is visible.
   const covered=extent<999&&fine===1&&fade(pictures.get('detail/'+scene+'-1-1'),now)===1;
   if(!covered&&small?.ready<=now)layer(c,small.img,art,[-3000,-3000,6000,6000],view);
-  if(!fine)for(const name of pictures.keys())if(name.startsWith('detail/')&&!name.endsWith('-1-1'))pictures.delete(name);
+  if(!fine)for(const name of pictures.keys())if(name.startsWith('detail/')&&!name.endsWith('-1-1'))discard(name);
   if(fine>.08){
    const used=new Set();
    for(let i=0;i<3;i++)for(let j=0;j<3;j++){
@@ -182,7 +205,10 @@ const horizon=(()=>{
     used.add(name);
     layer(c,pic.img,fade(pic,now)*progress(.08,1,fine),[x,y,2000,2000],view,true);
    }
-   for(const name of pictures.keys())if(name.startsWith('detail/')&&!used.has(name)&&!name.endsWith('-1-1'))pictures.delete(name);
+   for(const name of pictures.keys())if(name.startsWith('detail/')&&!used.has(name)&&!name.endsWith('-1-1')){
+    // Keep the last neighbour warm while the pointer straddles a seam.
+    if(pictures.size>baseCount+Math.max(4,used.size+1))discard(name);
+   }
   }
   if(farmMix)layer(c,home.img,farmMix,[-550,-550,1100,1100],view);
  }
@@ -206,7 +232,7 @@ const horizon=(()=>{
  const fieldCaches={spring:{},autumn:{}};
  function seasonalFields(c,view,season,alpha){
   if(!alpha||scene!=='hybrid')return;
-  const {x0,y0,sx,sy}=view,w=canvas.width/sx,h=canvas.height/sy;
+  const {x0,y0,sx,sy}=view,w=c.canvas.width/sx,h=c.canvas.height/sy;
   if(x0>3000||y0>3000||x0+w< -3000||y0+h< -3000)return;
   const cache=fieldCaches[season];
   let {mask}=cache;
@@ -217,7 +243,7 @@ const horizon=(()=>{
    const img=mask?.img??surface(1,1);
    const x=x0-w*.25,y=y0-h*.25;
    cache.mask=mask={img,x,y,w:1.5*w,h:1.5*h};
-   img.width=Math.min(1536,canvas.width);img.height=Math.min(1536,canvas.height);
+   img.width=Math.min(1536,c.canvas.width);img.height=Math.min(1536,c.canvas.height);
    const g=img.getContext('2d');
    g.scale(img.width/mask.w,img.height/mask.h);g.translate(-x,-y);
    function fill(shape,axis,tint){
@@ -287,23 +313,22 @@ const horizon=(()=>{
    const snow=progress(.28,.67,lastSky.wash[3]);
    if(snow){
     c.save();c.globalAlpha=art*snow*.91;c.globalCompositeOperation='color';
-    c.fillStyle='#adc3d9';c.fillRect(0,0,canvas.width,canvas.height);c.restore();
+    c.fillStyle='#adc3d9';c.fillRect(0,0,c.canvas.width,c.canvas.height);c.restore();
    }
    c.globalAlpha=art;c.fillStyle='rgba('+lastSky.wash.join(',')+')';
-   c.fillRect(0,0,canvas.width,canvas.height);
+   c.fillRect(0,0,c.canvas.width,c.canvas.height);
   }
   c.globalAlpha=art;
-  tone(c,canvas.width,canvas.height,lastSky);
+  tone(c,c.canvas.width,c.canvas.height,lastSky);
  }
- function paint(c){
-  const now=performance.now(),sx=scale*dpr,sy=sx*slope(scale);
-  const view={sx,sy,x0:cam.x-canvas.width/2/sx,y0:cam.y-canvas.height/2/sy};
-  const halfWidth=canvas.width/2/sx,halfHeight=canvas.height/2/sy;
+ function render(c,now,sx,sy){
+  const view={sx,sy,x0:cam.x-c.canvas.width/2/sx,y0:cam.y-c.canvas.height/2/sy};
+  const halfWidth=c.canvas.width/2/sx,halfHeight=c.canvas.height/2/sy;
   const extent=Math.max(abs(cam.x)+halfWidth,abs(cam.y)+halfHeight);
   const art=1-photographMix(scale);
   const small=pictures.get('valley-'+scene);
   const showPhoto=art<1||extent>2518||!isFinite(small?.ready);
-  $('airCredit').hidden=!showPhoto;
+  if($('airCredit').hidden===showPhoto)$('airCredit').hidden=!showPhoto;
   c.save();c.setTransform(1,0,0,1,0,0);
   if(showPhoto){
    const base=pictures.get('north'),nasa=pictures.get('scandinavia');
@@ -319,7 +344,7 @@ const horizon=(()=>{
     if(opacity===1&&pic.ready<=now&&view.x0>x+margin&&view.y0>y+margin&&
        cam.x+halfWidth<x+w-margin&&cam.y+halfHeight<y+h-margin){start=i;break}
    }
-   if(!start){c.fillStyle='#1c375c';c.fillRect(0,0,canvas.width,canvas.height)}
+   if(!start){c.fillStyle='#1c375c';c.fillRect(0,0,c.canvas.width,c.canvas.height)}
    for(const [pic,opacity,box] of layers.slice(start))if(pic.ready<=now)layer(c,pic.img,opacity,box,view);
    const edge=pictures.get('outskirts');
    layer(c,edge.img,fade(edge,now)*art,bounds(14,8699,4745,8),view);
@@ -331,22 +356,63 @@ const horizon=(()=>{
   }
   c.restore();
  }
+ // A moving bike usually shifts the map by less than a pixel. Keep a
+ // margin of already blended map around it instead of resampling every
+ // map level and applying the seasonal and daylight passes every frame.
+ let sheet,cache;
+ function paint(c,steady=false){
+  const now=performance.now(),sx=scale*dpr,sy=sx*slope(scale);
+  const w=canvas.width,h=canvas.height;
+  const pad=Math.ceil(clamp(24*sx,48,196));
+  const extent=Math.max(abs(cam.x)+(w/2+pad)/sx,abs(cam.y)+(h/2+pad)/sy);
+  const atlas=extent>2518||photographMix(scale)>0;
+  if(!steady||landscape.previous||changedAt!=null||now<fadeUntil||
+     (atlas&&flight.free)||!isFinite(pictures.get('valley-'+scene)?.ready)){
+   cache=null;render(c,now,sx,sy);return;
+  }
+  const sky=landscape.bitmap?.frame.light;
+  const target=sky&&sky.season!==light.season?sky:light;
+  const dx=cache?(cam.x-cache.x)*sx:0,dy=cache?(cam.y-cache.y)*sy:0;
+  const stable=cache&&cache.scene===scene&&cache.sx===sx&&cache.w===w&&cache.h===h&&
+    cache.atlas===atlas&&abs(dx)<pad-2&&abs(dy)<pad-2&&
+    cache.sky.season===target.season&&abs(cache.sky.wet-target.wet)<.025&&
+    (abs(cache.sky.hour-target.hour)<1/60||!atlas&&!target.wet&&!cache.sky.wet&&
+     target.solar>=12&&target.solar<=16&&cache.sky.solar>=12&&cache.sky.solar<=16);
+  if(!stable){
+   if(!sheet)sheet=surface(w+pad*2,h+pad*2);
+   if(sheet.width!==w+pad*2)sheet.width=w+pad*2;
+   if(sheet.height!==h+pad*2)sheet.height=h+pad*2;
+   render(sheet.getContext('2d',{alpha:false}),now,sx,sy);
+   cache={x:cam.x,y:cam.y,sky:target,scene,sx,w,h,atlas};
+  }else if(!atlas)lastView=now;
+  c.save();c.resetTransform();
+  c.drawImage(sheet,pad+(stable?dx:0),pad+(stable?dy:0),w,h,0,0,w,h);
+  c.restore();
+ }
  return {prepare,ready,paint};
 })();
 
 // The lens changes pitch only after the 3-D foreground has receded.
-// Reuse a slightly overscanned landscape through the last part of the
-// dissolve. Never ask the detailed tree engine for an entire county.
+// The map covers the view throughout the gesture. Request a detailed
+// painting at the actual resting scale, with no extra zoom levels.
 function cameraMoving(){
- return zoom!==z||drag||touchPoints.size>1||abs(offset.x)+abs(offset.y)>.5;
+ return flight.trip!==null||zoom!==z||drag||touchPoints.size>1||abs(offset.x)+abs(offset.y)>.5;
 }
+let lastMove=-Infinity;
 function mapAlreadyPainted(){}
 function distantView(c,clean=false){
  const far=Math.max(ramp(.84,.47,z),progress(2450,2660,maxExtent(cam)));
  const ready=horizon.ready();
  if(far>0&&!ready)return false;
  const moving=!clean&&cameraMoving();
- const ratio=moving&&ready&&Math.min(W,H)<=820?Math.min(1.35,fullDpr):fullDpr;
+ // Bound fill cost during gestures on desktop as well as phones.
+ // Keep one resolution through successive wheel events, then sharpen.
+ if(moving)lastMove=performance.now();
+ const interactive=ready&&!clean&&(moving||performance.now()-lastMove<120);
+ // The wide map is already raster artwork. Avoid blowing it up to
+ // several million extra pixels on high-density desktop displays.
+ const budget=interactive?900000:far>0&&!clean?1900000:Infinity;
+ const ratio=Math.min(fullDpr,interactive?1.5:Infinity,Math.sqrt(budget/(W*H)));
  if(dpr!==ratio)setResolution(ratio);
  if(far===1){
   // A switch at atlas scale must never reveal the old summer close-up
@@ -355,17 +421,16 @@ function distantView(c,clean=false){
   else if(landscape.previous)landscape.retire();
  }
  if(far>0){
-  horizon.paint(c);
- }else $('airCredit').hidden=true;
+  horizon.paint(c,!interactive&&!clean);
+ }else if(!$('airCredit').hidden)$('airCredit').hidden=true;
  if(far<1){
   const w=canvas.width,h=canvas.height;
-  const anchor=z<.84?.65:z;
-  const k=z/anchor,pitch=slope(scale)/K;
+  const pitch=slope(scale)/K;
   c.save();
   c.globalAlpha=1-far;
-  c.setTransform(k,0,0,k*pitch,w*(1-k)*.5,h*(1-k*pitch)*.5);
-  paintWindow(c,w,h,cam.x,cam.y,baseScale*anchor*dpr,moving,light,
-    z<.84?.65/.47:1,far>0?mapAlreadyPainted:ready?horizon.paint:null);
+  c.setTransform(1,0,0,pitch,0,h*(1-pitch)*.5);
+  paintWindow(c,w,h,cam.x,cam.y,scale*dpr,interactive,light,
+    1,far>0?mapAlreadyPainted:ready?horizon.paint:null);
   c.restore();
  }
  return true;

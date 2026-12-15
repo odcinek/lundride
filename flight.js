@@ -62,7 +62,7 @@ const flight={
  reset(){
   this.free=this.anchor=this.trip=null;this.auto=false;this.mode='';
   $('airCredit').hidden=true;$('ruler').hidden=true;
-  $('tint').style.opacity='';
+  this.opacity=null;$('tint').style.opacity='';
  },
  interrupt(){
   if(this.trip||this.auto)zoom=z;
@@ -133,7 +133,7 @@ const flight={
    cam.x=target.x;cam.y=target.y;
   }
   const opacity=1-.91*ramp(1.7,.018,scale);
-  $('tint').style.opacity=String(opacity);
+  if(this.opacity!==opacity){this.opacity=opacity;$('tint').style.opacity=String(opacity)}
  },
  hud(){
   const back=!!this.free||z<.22||this.auto&&zoom<.22;
