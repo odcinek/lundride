@@ -186,19 +186,78 @@ const horizon=(()=>{
   }
   if(farmMix)layer(c,home.img,farmMix,[-550,-550,1100,1100],view);
  }
+ // Baked maps use summer colors. Invert the hard-light blend per channel
+ // so a summer color a becomes spring color b, keeping the paper and
+ // furrows visible. Unchanged areas get a neutral gray.
+ function fieldTint(colors,target){
+  return colors.map((color,i)=>{
+   const rgb=[1,3,5].map(j=>{
+    const a=parseInt(color.slice(j,j+2),16),b=parseInt(target[i].slice(j,j+2),16);
+    if(a===b)return 128;
+    const change=(b-a)/(b<a?a:255-a);
+    return Math.round(127.5*(1+change));
+   });
+   return 'rgb('+rgb.join(',')+')';
+  });
+ }
+ let parcels,mask;
+ function springFields(c,view,alpha){
+  if(!alpha||scene!=='hybrid')return;
+  const {x0,y0,sx,sy}=view,w=canvas.width/sx,h=canvas.height/sy;
+  if(x0>3000||y0>3000||x0+w< -3000||y0+h< -3000)return;
+  // Cache a little beyond the view so pans and pinch gestures can reuse
+  // one overlay across all three map resolutions.
+  if(!mask||x0<mask.x||y0<mask.y||x0+w>mask.x+mask.w||y0+h>mask.y+mask.h||
+     w*3<mask.w||h*3<mask.h){
+   const img=mask?.img??surface(1,1);
+   const x=x0-w*.25,y=y0-h*.25;
+   mask={img,x,y,w:1.5*w,h:1.5*h};
+   img.width=Math.min(1536,canvas.width);img.height=Math.min(1536,canvas.height);
+   const g=img.getContext('2d');
+   g.scale(img.width/mask.w,img.height/mask.h);g.translate(-x,-y);
+   function fill(shape,axis,tint){
+    const grad=g.createLinearGradient(...axis);
+    tint.forEach((rgb,i)=>grad.addColorStop(i/(tint.length-1),rgb));
+    g.fillStyle=grad;g.fill(shape,'evenodd');
+   }
+   parcels??=hybridData.fields.map(([kind,,rings],n)=>{
+    const {shape,bounds,colors,axis}=parcelPlan(kind,rings,n);
+    return {shape,bounds,axis,tint:fieldTint(colors,cropWash(kind,n,colors,'spring'))};
+   });
+   for(const {shape,bounds:[l,t,r,b],axis,tint} of parcels){
+    if(r>=x&&b>=y&&l<=x+mask.w&&t<=y+mask.h)fill(shape,axis,tint);
+   }
+   // The opening uses the drawing's coordinate system. Only tint crops.
+   // The garden shapes overlap the baked houses and must stay neutral.
+   const origin=lundPoint(0,0);
+   g.translate(origin.x,origin.y);g.scale(1/6.5,1/(6.5*K));
+   const farm=lundFarm();
+   for(const {path,axis,colors} of farm.fields){
+    fill(path,axis,fieldTint(colors,farmWash(axis[0],colors,'spring',lundCrops)));
+   }
+   // These translucent washes sit above the soil in both seasons.
+   // Subtract their coverage so the spring tint only affects the ground.
+   g.globalCompositeOperation='destination-out';
+   for(const wash of farm.washes){g.save();wash(g);g.restore()}
+  }
+  c.save();c.globalCompositeOperation='hard-light';
+  layer(c,mask.img,alpha,[mask.x,mask.y,mask.w,mask.h],view);
+  c.restore();
+ }
  // The overview is prerendered. Match the detailed foreground during
  // a zoom. Further out, the overview can change seasons on its own.
- const washes={spring:[136,190,72,.22],summer:[0,0,0,0],
+ const washes={spring:[0,0,0,0],summer:[0,0,0,0],
     autumn:[188,99,40,.28],winter:[232,242,255,.67]};
  let lastSky,fromSky,changedAt,lastView;
- function glazeMap(c,now,art){
+ function glazeMap(c,now,art,view){
   const frame=landscape.bitmap?.frame;
   const target=frame&&frame.season!==light.season?frame.light:light;
-  const next={...target,wash:washes[target.season]};
+  const grade=sky=>({...sky,wash:washes[sky.season],spring:sky.season==='spring'?1:0});
+  const next=grade(target);
   let fraction=1;
   if(landscape.previous){
    const sky=landscape.previous.frame.light;
-   fromSky={...sky,wash:washes[sky.season]};fraction=landscape.blend;
+   fromSky=grade(sky);fraction=landscape.blend;
    changedAt=undefined;
   }else{
    if(now-lastView>250||reduce)changedAt=undefined;
@@ -209,11 +268,13 @@ const horizon=(()=>{
   if(fraction===1){lastSky=next;changedAt=undefined}
   else{
    lastSky=climate.blendSky(fromSky,next,fraction);
+   lastSky.spring=mix(fromSky.spring,next.spring,fraction);
    const a=fromSky.wash,b=next.wash;
    const alpha=mix(a[3],b[3],fraction);
    lastSky.wash=b.slice(0,3).map((n,i)=>mix(a[i]*a[3],n*b[3],fraction)/(alpha||1));
    lastSky.wash.push(alpha);
   }
+  springFields(c,view,art*lastSky.spring);
   if(lastSky.wash[3]){
    const snow=progress(.28,.67,lastSky.wash[3]);
    if(snow){
@@ -258,7 +319,7 @@ const horizon=(()=>{
   }
   if(art>0){
    details(c,view,now,extent,art);
-   glazeMap(c,now,art);
+   glazeMap(c,now,art,view);
   }
   c.restore();
  }

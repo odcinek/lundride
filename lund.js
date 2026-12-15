@@ -12,7 +12,7 @@ function lundFarm(){
   const local=worldSeed===HYBRID;
   const cached=local?hybridHome:homeCounty;
   if(cached)return cached;
-  const sc={land:[],lanes:[],items:[],detail:[],bridges:[]};
+  const sc={land:[],lanes:[],items:[],detail:[],bridges:[],fields:[],washes:[]};
   const pt=lundPoint,r=rng(172109);
   // Work in the reference's projected plane for field margins and furrows.
   function groundArt(bounds,fn,layer=sc.land){
@@ -24,6 +24,7 @@ function lundFarm(){
   }
   function field(box,shape,color,angle=null,bend=0,density=1){
     const path=new Path2D(shape),[x,y,X,Y]=box,colors=color.split(' ');
+    if(local)sc.fields.push({path,axis:box,colors});
     const random=rng(r()*4294967296|0),rows=[];
     const l=Math.hypot(X-x,Y-y)*.55,cx=(x+X)/2,cy=(y+Y)/2;
     // Plan the brushwork once for each parcel. Neighbouring tiles must
@@ -130,12 +131,14 @@ function lundFarm(){
   }
   function wash(x,y,w,h,color,rotation=0){
     const d=Math.max(w,h);
-    groundArt([x-d,y-d,x+d,y+d],c=>{
+    const glaze=c=>{
       c.translate(x,y);c.rotate(rotation);c.scale(w,h);
       const g=c.createRadialGradient(0,0,0,0,0,1);
       g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');
       disc(c,0,0,1,1,g);
-    });
+    };
+    groundArt([x-d,y-d,x+d,y+d],glaze);
+    if(local)sc.washes.push(glaze);
   }
   // Extend the surveyed field edges up to the next lane, leaving room
   // for a bank or a windbreak between the neighbours' plough runs.
@@ -162,7 +165,7 @@ function lundFarm(){
     '#8e784f #bfaa6f #bcaa83',-.27,88,1);
   // The outer parcels above belong to Original. Consume their seeded
   // brush strokes first so the common opening retains identical pigment.
-  if(local)sc.land.length=0;
+  if(local)sc.land.length=sc.fields.length=0;
   // North of the lane. The orchard and the timber barn sit in separate
   // enclosures, with a forest behind them and narrow gardens between them.
   field([329,619,1192,990],

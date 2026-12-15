@@ -45,29 +45,32 @@ function fieldLight(h,season,wet=0,pack=0){
 // Set only while rendering a landscape. Each cached tile belongs to one
 // season. Reuse survey geometry, including its seeds and field boundaries.
 let artSeason='summer';
-const lundWashes={
+const lundCrops={
  '-377':['#799444 #668433 #acb862','#936b36 #845626 #bc9354'],
  '-284':['#afbe54 #91ad41 #809239','#9a753e #cc9246 #926336'],
  754:['#82a348 #a2b555 #758c2f','#976136 #785133 #8f5d36'],
  412:['#81a130 #a2bd46 #769331','#baa254 #997335 #89522b'],
  609:['#877355 #74523b #64422f','#cf9754 #d7b864 #ad7038'],
+};
+const lundWashes={
+ ...lundCrops,
  '-88':['#467427 #939f2b #47752c','#625c2d #7d6c2f #6e542f'],
  150:['#567431 #42622d #3b592d','#5a5125 #695427 #5d5426'],
  530:['#709748 #63833c #507532','#87703c #786531 #6d5524'],
  532:['#466726 #688c35 #446826','#535724 #685627 #524221']
 };
-function farmWash(x,colors){
- if(artSeason!=='spring'&&artSeason!=='autumn')return colors;
+function farmWash(x,colors,season=artSeason,palette=lundWashes){
+ if(season!=='spring'&&season!=='autumn')return colors;
  if(colors[0]==='#a79374')return colors;
- return lundWashes[x]?.[artSeason==='spring'?0:1].split(' ')??colors;
+ return palette[x]?.[season==='spring'?0:1].split(' ')??colors;
 }
-function cropWash(kind,n,colors){
- if(artSeason==='spring'){
+function cropWash(kind,n,colors,season=artSeason){
+ if(season==='spring'){
    if(kind>=10)return ['#799e49','#597735','#7da43a'];
    if(kind>=8||n%6===1)return ['#906d53','#735439','#816646'];
    return n%3?['#769637','#91ae49','#687f36']:['#adbc56','#81993d','#97aa4e'];
  }
- if(artSeason==='autumn'){
+ if(season==='autumn'){
    if(kind>=10)return ['#837937','#786735','#6d692c'];
    if(kind>=8||n%3===1)return ['#976136','#724833','#895732'];
    return n%3?['#cd9e4f','#a77739','#b98c49']:['#9e7141','#ae8846','#936130'];

@@ -1,13 +1,22 @@
-// Each parcel has its own line of work. A plough follows the long edge,
-// leaves a patch of untouched straw, then turns across the shorter end.
-function brushedField(sc,kind,angle,rings,n){
+// The overview and close-up need the same parcel, seed and gradient.
+function parcelPlan(kind,rings,n){
   const {shape,bounds}=localShape(rings);
   const meadow=kind>=10,earth=kind===8||kind===9;
   const colors=meadow?fieldWashes.grass[kind-10]:earth?fieldWashes.fallow[kind-8]:fieldWashes.grain[kind];
   const seed=hash(n,183,417),r=rng(seed);
+  const reverse=r()<.5,lightSide=r()<.54;
+  const [l,t,right,bottom]=bounds;
+  const axis=lightSide?[l,t,right,bottom]:[l,bottom,right,t];
+  return {shape,bounds,colors,axis,seed,r,reverse,meadow,earth};
+}
+
+// Each parcel has its own line of work. A plough follows the long edge,
+// leaves a patch of untouched straw, then turns across the shorter end.
+function brushedField(sc,kind,angle,rings,n){
+  const {shape,bounds,colors,axis,seed,r,reverse,meadow,earth}=parcelPlan(kind,rings,n);
   const [l,t,right,bottom]=bounds,w=right-l,h=bottom-t;
   const cx=l+w/2,cy=t+h/2;
-  if(r()<.5)angle+=PI;
+  if(reverse)angle+=PI;
   const cs=cos(angle),sn=sin(angle),border=[];
   let lo=Infinity,hi=-Infinity,top=Infinity,base=-Infinity;
   for(let i=0;i<rings[0].length;i+=2){
@@ -18,7 +27,7 @@ function brushedField(sc,kind,angle,rings,n){
   }
   const length=hi-lo,depth=base-top;
   if(length<.1||depth<.1)return;
-  const lightSide=r()<.54,grain=!meadow&&!earth;
+  const grain=!meadow&&!earth;
   const warm=kind===3||kind===7,umber=warm?'#6d3715':'#553919';
   const strength=meadow?0:earth?(r()<.4?.14:0):.23+.35*r();
   const space=.47+r()*.31,phase=r()*TAU;
@@ -68,7 +77,7 @@ function brushedField(sc,kind,angle,rings,n){
   }
   sc.land.push({bounds,draw(c,tx,ty){
     const random=rng(seed);
-    const grad=c.createLinearGradient(l,lightSide?t:bottom,right,lightSide?bottom:t);
+    const grad=c.createLinearGradient(...axis);
     const wash=cropWash(kind,n,colors);
     wash.forEach((color,i)=>grad.addColorStop(i/(wash.length-1),color));
     c.save();c.fillStyle=grad;c.fill(shape,'evenodd');c.clip(shape,'evenodd');
