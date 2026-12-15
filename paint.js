@@ -149,9 +149,11 @@ function lightTrees(light) {
   if (level===crownMix&&crownSeason===artSeason) return;
   crownSeason=artSeason;
   crownMix=level;
-  crowns=grove().map((tree,k) => {
+  crowns=grove().map((tree,k)=>litCrown(tree,k,level,shadePaint));
+}
+function litCrown(tree,k,level,cache) {
     if(level===64)return tree;
-    const next=shadePaint[k] ||= surface(tree.width,tree.height);
+    const next=cache[k] ||= surface(tree.width,tree.height);
     const ctx=next.getContext('2d');
     ctx.save();
     ctx.globalCompositeOperation='copy';
@@ -163,11 +165,10 @@ function lightTrees(light) {
     ctx.drawImage(tree,0,0);
     ctx.restore();
     return next;
-  });
 }
-function plant(c,{x,y,s,k}) {
+function plant(c,{x,y,s,k},image=crowns[k]) {
   const w=s*(k>=14?.59:k<4?1.20:k<7?.96:1.11),h=s*1.04/K;
-  c.drawImage(crowns[k],x-w*.5,y-h*.96,w,h);
+  c.drawImage(image,x-w*.5,y-h*.96,w,h);
 }
 // Project the crown and stem in the solar direction. Keep the projected
 // width independent of the length of the cast shadow.

@@ -1,9 +1,9 @@
 // Use the same drawing code and artwork as Compare. Only transfer complete
 // paintings. The camera, bicycle, controls and simulation stay on the page.
 'use strict';
-importScripts('lanes.js','daylight.js?v=32','seasons.js?v=34','paint.js?v=32','world.js?v=34','houses.js?v=32',
+importScripts('lanes.js','daylight.js?v=32','seasons.js?v=34','paint.js?v=36','world.js?v=36','houses.js?v=32',
  'homesteads.js?v=29','lund.js?v=34','routes.js','buildings.js','valley.js',
- 'hybrid-data.js','hybrid-fields.js?v=34','hybrid-farms.js?v=29','illustration.js?v=32');
+ 'hybrid-data.js','hybrid-fields.js?v=34','hybrid-farms.js?v=29','illustration.js?v=36');
 
 let sheet;
 self.onmessage=async({data:{frame,init}})=>{

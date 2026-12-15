@@ -1,6 +1,6 @@
 /* The opening, roads and parcels share a ground plane. Keep the surrounding
    geography legible through the brushwork, including the quiet stretches. */
-let illustratedValley,openingMask;
+let illustratedValley,illustratedProps,openingMask;
 const spinneys=new Map();
 const paintedWidths={secondary:4.85,tertiary:4.7,unclassified:4.1,residential:3.55,
   track:2.52,service:2.33,path:1.65,footway:1.6,cycleway:2.24,trunk:6.1,trunk_link:4.9};
@@ -31,7 +31,7 @@ function paintedRoad(sc,pts,kind,bridge=false){
 }
 function illustration(){
   if(illustratedValley)return illustratedValley;
-  const data=hybridData,sc={land:[],lanes:[],items:paintedBuildings(data.buildings),detail:[],bridges:[]};
+  const data=hybridData,sc={land:[],lanes:[],items:[],detail:[],bridges:[]};
   const pigment={wood:'#263820',scrub:'#415127',wetland:'#6d763b',water:'#517892',quarry:'#988267'};
   for(const [kind,rings] of data.zones){
     if(!pigment[kind])continue;
@@ -66,16 +66,7 @@ function illustration(){
     }});
   }
   const network=localRoads();
-  // Only the opening needs a tree exclusion mask. The rest of the height
-  // map already has building footprints, water and road clearances removed.
-  const mask=surface(208,208).getContext('2d');
-  mask.setTransform(.25,0,0,.25,104,104);
-  for(const rings of data.reserve)mask.fill(localShape(rings).shape,'evenodd');
-  for(let j=0;j<network.length;j+=2){
-    const {p,kind}=network[j];
-    if(j>=10)paintedRoad(sc,p,kind);
-    if(p.some(q=>abs(q.x)<480&&abs(q.y)<480))ink(mask,pen(p),'#000',paintedWidths[kind]+4);
-  }
+  for(let j=10;j<network.length;j+=2)paintedRoad(sc,network[j].p,network[j].kind);
   // Worn gravel fans mark the mouths of actual drives. Keep the painted
   // farm's four junctions and the paved village streets undisturbed.
   for(const e of network){
@@ -95,9 +86,26 @@ function illustration(){
     fan.closePath();
     sc.land.push({bounds:pathBounds([start,tip,end],4),draw(c){paint(c,fan,'#bf9869')}});
   }
-  openingMask=mask.getImageData(0,0,208,208).data;
-  for(const item of lundFarm().items)sc.items.push(item);
   return illustratedValley=indexLandscape(sc);
+}
+
+// The main thread needs the same roadside objects as the landscape worker,
+// without building another copy of all the fields, streams and roads.
+function roadsideIndex(){
+  if(illustratedProps)return illustratedProps;
+  const data=hybridData,network=localRoads();
+  // Only the opening needs a tree exclusion mask. The rest of the height
+  // map already has building footprints, water and road clearances removed.
+  const mask=surface(208,208).getContext('2d');
+  mask.setTransform(.25,0,0,.25,104,104);
+  for(const rings of data.reserve)mask.fill(localShape(rings).shape,'evenodd');
+  for(let j=0;j<network.length;j+=2){
+    const {p,kind}=network[j];
+    if(p.some(q=>abs(q.x)<480&&abs(q.y)<480))ink(mask,pen(p),'#000',paintedWidths[kind]+4);
+  }
+  openingMask=mask.getImageData(0,0,208,208).data;
+  const items=paintedBuildings(data.buildings).concat(lundFarm().items);
+  return illustratedProps=indexLandscape({land:[],lanes:[],bridges:[],detail:[],items});
 }
 
 // The green channel follows the bent roads and the Hybrid field boundaries.
@@ -126,7 +134,7 @@ function forestStand(x,y){
 function illustratedItems(i,j){
   const id=i*128+j;
   if(spinneys.has(id))return spinneys.get(id);
-  const items=illustration()(i,j).items.slice(),r=rng(hash(i,j,4543));
+  const items=roadsideIndex()(i,j).items.slice(),r=rng(hash(i,j,4543));
   for(let v=j*21;v<(j+1)*21;v++)for(let u=i*21;u<(i+1)*21;u++){
     const bits=paintedCanopy(u,v);
     if(!bits)continue;

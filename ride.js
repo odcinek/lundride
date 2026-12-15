@@ -331,12 +331,14 @@ function showView(clean=false){
  }
  if(speck>0)drawSpeck(c,s,speck);
  if(speck===1)return;
+ const riderScale=clamp(scale*2.48,mix(13,4,pullback*(1-progress(1,3.6,scale))),47);
+ const cover=riderCover.capture(c,p,s,a,riderScale);
  c.save();
  c.globalAlpha=leavingPainting?progress(.055,.31,openingT):1-speck;
  c.translate(s.x,s.y);
- const riderScale=clamp(scale*2.48,mix(13,4,pullback*(1-progress(1,3.6,scale))),47);
  c.scale(riderScale,riderScale);
  drawRider(c,a,phase,clamp(rider.curve*speed*.33,-1,1),speed>.3&&!down,speed,light);c.restore();
+ if(cover)riderCover.restore(c,cover);
  birds(c);
  climate.draw(c);
 }

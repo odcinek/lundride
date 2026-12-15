@@ -741,7 +741,7 @@ const landscape={
    const timeout=setTimeout(()=>this.stop(),15000);
    this.started=()=>{clearTimeout(timeout);resolve()};
    try{
-    this.worker=new Worker('landscape-worker.js?v=34');
+    this.worker=new Worker('landscape-worker.js?v=36');
     this.worker.onerror=this.worker.onmessageerror=()=>this.stop();
     this.worker.onmessage=({data})=>{
      if(!data.image){this.stop();return}
