@@ -187,12 +187,15 @@ const horizon=(()=>{
   if(farmMix)layer(c,home.img,farmMix,[-550,-550,1100,1100],view);
  }
  // Baked maps use summer colors. Invert the hard-light blend per channel
- // so a summer color a becomes spring color b, keeping the paper and
+ // so a summer color a becomes seasonal color b, keeping the paper and
  // furrows visible. Unchanged areas get a neutral gray.
- function fieldTint(colors,target){
+ function fieldTint(colors,target,wash){
   return colors.map((color,i)=>{
-   const rgb=[1,3,5].map(j=>{
-    const a=parseInt(color.slice(j,j+2),16),b=parseInt(target[i].slice(j,j+2),16);
+   const rgb=[1,3,5].map((j,k)=>{
+    const a=parseInt(color.slice(j,j+2),16);
+    // The map-wide autumn wash goes on last. Undo it here so the
+    // finished parcel matches the detailed terrain under the same light.
+    const b=clamp((parseInt(target[i].slice(j,j+2),16)-wash[k]*wash[3])/(1-wash[3]),0,255);
     if(a===b)return 128;
     const change=(b-a)/(b<a?a:255-a);
     return Math.round(127.5*(1+change));
@@ -200,18 +203,20 @@ const horizon=(()=>{
    return 'rgb('+rgb.join(',')+')';
   });
  }
- let parcels,mask;
- function springFields(c,view,alpha){
+ const fieldCaches={spring:{},autumn:{}};
+ function seasonalFields(c,view,season,alpha){
   if(!alpha||scene!=='hybrid')return;
   const {x0,y0,sx,sy}=view,w=canvas.width/sx,h=canvas.height/sy;
   if(x0>3000||y0>3000||x0+w< -3000||y0+h< -3000)return;
+  const cache=fieldCaches[season];
+  let {mask}=cache;
   // Cache a little beyond the view so pans and pinch gestures can reuse
   // one overlay across all three map resolutions.
   if(!mask||x0<mask.x||y0<mask.y||x0+w>mask.x+mask.w||y0+h>mask.y+mask.h||
      w*3<mask.w||h*3<mask.h){
    const img=mask?.img??surface(1,1);
    const x=x0-w*.25,y=y0-h*.25;
-   mask={img,x,y,w:1.5*w,h:1.5*h};
+   cache.mask=mask={img,x,y,w:1.5*w,h:1.5*h};
    img.width=Math.min(1536,canvas.width);img.height=Math.min(1536,canvas.height);
    const g=img.getContext('2d');
    g.scale(img.width/mask.w,img.height/mask.h);g.translate(-x,-y);
@@ -220,11 +225,11 @@ const horizon=(()=>{
     tint.forEach((rgb,i)=>grad.addColorStop(i/(tint.length-1),rgb));
     g.fillStyle=grad;g.fill(shape,'evenodd');
    }
-   parcels??=hybridData.fields.map(([kind,,rings],n)=>{
+   cache.parcels??=hybridData.fields.map(([kind,,rings],n)=>{
     const {shape,bounds,colors,axis}=parcelPlan(kind,rings,n);
-    return {shape,bounds,axis,tint:fieldTint(colors,cropWash(kind,n,colors,'spring'))};
+    return {shape,bounds,axis,tint:fieldTint(colors,cropWash(kind,n,colors,season),washes[season])};
    });
-   for(const {shape,bounds:[l,t,r,b],axis,tint} of parcels){
+   for(const {shape,bounds:[l,t,r,b],axis,tint} of cache.parcels){
     if(r>=x&&b>=y&&l<=x+mask.w&&t<=y+mask.h)fill(shape,axis,tint);
    }
    // The opening uses the drawing's coordinate system. Only tint crops.
@@ -233,10 +238,10 @@ const horizon=(()=>{
    g.translate(origin.x,origin.y);g.scale(1/6.5,1/(6.5*K));
    const farm=lundFarm();
    for(const {path,axis,colors} of farm.fields){
-    fill(path,axis,fieldTint(colors,farmWash(axis[0],colors,'spring',lundCrops)));
+    fill(path,axis,fieldTint(colors,farmWash(axis[0],colors,season,lundCrops),washes[season]));
    }
    // These translucent washes sit above the soil in both seasons.
-   // Subtract their coverage so the spring tint only affects the ground.
+   // Subtract their coverage so the field tint only affects the ground.
    g.globalCompositeOperation='destination-out';
    for(const wash of farm.washes){g.save();wash(g);g.restore()}
   }
@@ -252,7 +257,7 @@ const horizon=(()=>{
  function glazeMap(c,now,art,view){
   const frame=landscape.bitmap?.frame;
   const target=frame&&frame.season!==light.season?frame.light:light;
-  const grade=sky=>({...sky,wash:washes[sky.season],spring:sky.season==='spring'?1:0});
+  const grade=sky=>({...sky,wash:washes[sky.season],spring:sky.season==='spring'?1:0,autumn:sky.season==='autumn'?1:0});
   const next=grade(target);
   let fraction=1;
   if(landscape.previous){
@@ -269,12 +274,15 @@ const horizon=(()=>{
   else{
    lastSky=climate.blendSky(fromSky,next,fraction);
    lastSky.spring=mix(fromSky.spring,next.spring,fraction);
+   lastSky.autumn=mix(fromSky.autumn,next.autumn,fraction);
    const a=fromSky.wash,b=next.wash;
    const alpha=mix(a[3],b[3],fraction);
    lastSky.wash=b.slice(0,3).map((n,i)=>mix(a[i]*a[3],n*b[3],fraction)/(alpha||1));
    lastSky.wash.push(alpha);
   }
-  springFields(c,view,art*lastSky.spring);
+  seasonalFields(c,view,'spring',art*lastSky.spring);
+  // Leave some of the baked grain highlights visible over autumn soil.
+  seasonalFields(c,view,'autumn',art*lastSky.autumn*.76);
   if(lastSky.wash[3]){
    const snow=progress(.28,.67,lastSky.wash[3]);
    if(snow){

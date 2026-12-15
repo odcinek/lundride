@@ -841,7 +841,14 @@ const landscape={
      1-progress(1,48,margin(this.previous.frame)),1-progress(1,48,room));
    if(this.blend>=1)this.retire();
   }
-  if(preview){
+  const current=this.bitmap?.frame;
+  // At riding scale the sheet is still aligned even when a slow worker
+  // falls behind. Only expose the preview in newly uncovered strips.
+  if(preview&&!moving&&coverage===1&&!this.previous&&current?.s===s&&
+     current.seed===worldSeed&&current.season===light.season&&elapsed(current)<.12){
+   if(room<1)preview(c);
+   this.reveal=undefined;
+  }else if(preview){
    if(room<1)this.reveal=now;
    const alpha=progress(1,56,room)*progress(0,130,now-(this.reveal??-Infinity));
    if(alpha<1){
